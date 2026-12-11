@@ -115,11 +115,11 @@ export function ProjectCard({ project }: { project: Project }) {
 
           <div className="space-y-2 px-4 py-3.5 font-mono text-[10px] leading-none">
             <div className="flex items-center gap-2">
-              <span className="text-violet-400/80">&lt;main&gt;</span>
+              <span className="text-emerald-400/80">&lt;main&gt;</span>
             </div>
             <div className="flex items-center gap-2 pl-3">
               <span className="h-1.5 w-16 rounded-full bg-white/20" />
-              <span className="h-1.5 w-8 rounded-full bg-sky-400/50" />
+              <span className="h-1.5 w-8 rounded-full bg-teal-400/50" />
             </div>
             <div className="flex items-center gap-2 pl-3">
               <span className="h-1.5 w-10 rounded-full bg-orange-400/50" />
@@ -130,7 +130,7 @@ export function ProjectCard({ project }: { project: Project }) {
               <span className="h-1.5 w-6 rounded-full bg-emerald-400/50" />
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-violet-400/80">&lt;/main&gt;</span>
+              <span className="text-emerald-400/80">&lt;/main&gt;</span>
             </div>
           </div>
         </div>

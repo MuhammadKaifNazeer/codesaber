@@ -71,8 +71,8 @@ export function Dashboard() {
       <main className="flex-1">
         <section className="relative overflow-hidden border-b bg-grid">
           <div className="pointer-events-none absolute inset-0">
-            <div className="absolute -left-24 top-0 size-80 rounded-full bg-violet-500/15 blur-[100px]" />
-            <div className="absolute right-0 top-10 size-96 rounded-full bg-sky-500/10 blur-[120px]" />
+            <div className="absolute -left-24 top-0 size-80 rounded-full bg-emerald-500/15 blur-[100px]" />
+            <div className="absolute right-0 top-10 size-96 rounded-full bg-teal-500/10 blur-[120px]" />
             <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-background" />
           </div>
 
@@ -91,7 +91,7 @@ export function Dashboard() {
               <h1 className="max-w-xl text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.4rem] lg:leading-[1.02]">
                 Code in the browser.
                 <br />
-                <span className="bg-gradient-to-r from-violet-500 via-indigo-500 to-sky-500 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 bg-clip-text text-transparent">
                   See it live.
                 </span>
               </h1>
@@ -129,14 +129,14 @@ export function Dashboard() {
                   Instant live preview
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <FolderCode className="size-3.5 text-violet-500" />
+                  <FolderCode className="size-3.5 text-emerald-500" />
                   Export as ZIP
                 </span>
               </div>
             </div>
 
             <div className="relative hidden lg:block">
-              <div className="absolute -inset-6 rounded-[28px] bg-gradient-to-tr from-violet-500/15 via-transparent to-sky-500/15 blur-2xl" />
+              <div className="absolute -inset-6 rounded-[28px] bg-gradient-to-tr from-emerald-500/15 via-transparent to-teal-500/15 blur-2xl" />
               <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#0b0b0e] shadow-2xl shadow-black/30">
                 <div className="flex h-9 items-center gap-1.5 border-b border-white/[0.07] px-3.5">
                   <span className="size-2.5 rounded-full bg-[#ff5f57]" />
@@ -153,7 +153,7 @@ export function Dashboard() {
                     <X className="size-2.5 text-white/30" />
                   </div>
                   <div className="flex items-center gap-1.5 px-3 py-2 font-mono text-[10px] text-white/35">
-                    <span className="text-sky-400">#</span>
+                    <span className="text-teal-400">#</span>
                     styles.css
                   </div>
                   <div className="flex items-center gap-1.5 px-3 py-2 font-mono text-[10px] text-white/35">
@@ -163,35 +163,35 @@ export function Dashboard() {
                 </div>
                 <div className="space-y-[7px] px-5 py-4 font-mono text-[11px] leading-none">
                   <p>
-                    <span className="text-fuchsia-400/90">&lt;section</span>{" "}
-                    <span className="text-sky-300/90">class</span>
+                    <span className="text-emerald-400/90">&lt;section</span>{" "}
+                    <span className="text-teal-300/90">class</span>
                     <span className="text-white/30">=</span>
                     <span className="text-emerald-300/90">&quot;hero&quot;</span>
-                    <span className="text-fuchsia-400/90">&gt;</span>
+                    <span className="text-emerald-400/90">&gt;</span>
                   </p>
                   <p className="pl-4">
-                    <span className="text-fuchsia-400/90">&lt;h1&gt;</span>
+                    <span className="text-emerald-400/90">&lt;h1&gt;</span>
                     <span className="text-white/70">Make it happen</span>
-                    <span className="text-fuchsia-400/90">&lt;/h1&gt;</span>
+                    <span className="text-emerald-400/90">&lt;/h1&gt;</span>
                   </p>
                   <p className="pl-4">
-                    <span className="text-fuchsia-400/90">&lt;p&gt;</span>
+                    <span className="text-emerald-400/90">&lt;p&gt;</span>
                     <span className="text-white/45">
                       A tiny site with a big idea.
                     </span>
-                    <span className="text-fuchsia-400/90">&lt;/p&gt;</span>
+                    <span className="text-emerald-400/90">&lt;/p&gt;</span>
                   </p>
                   <p className="pl-4">
-                    <span className="text-fuchsia-400/90">&lt;button</span>{" "}
-                    <span className="text-sky-300/90">onclick</span>
+                    <span className="text-emerald-400/90">&lt;button</span>{" "}
+                    <span className="text-teal-300/90">onclick</span>
                     <span className="text-white/30">=</span>
                     <span className="text-emerald-300/90">&quot;ship()&quot;</span>
-                    <span className="text-fuchsia-400/90">&gt;</span>
+                    <span className="text-emerald-400/90">&gt;</span>
                     <span className="text-white/70">Ship it</span>
-                    <span className="text-fuchsia-400/90">&lt;/button&gt;</span>
+                    <span className="text-emerald-400/90">&lt;/button&gt;</span>
                   </p>
                   <p>
-                    <span className="text-fuchsia-400/90">&lt;/section&gt;</span>
+                    <span className="text-emerald-400/90">&lt;/section&gt;</span>
                   </p>
                 </div>
                 <div className="flex items-center justify-between border-t border-white/[0.07] bg-white/[0.02] px-4 py-2 font-mono text-[10px] text-white/35">
@@ -322,7 +322,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
   return (
     <div className="relative overflow-hidden rounded-2xl border border-dashed px-6 py-20 text-center">
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute left-1/2 top-0 size-72 -translate-x-1/2 rounded-full bg-violet-500/10 blur-[80px]" />
+        <div className="absolute left-1/2 top-0 size-72 -translate-x-1/2 rounded-full bg-emerald-500/10 blur-[80px]" />
       </div>
       <div className="relative mx-auto flex max-w-sm flex-col items-center">
         <div className="flex size-12 items-center justify-center rounded-xl border bg-card text-muted-foreground shadow-sm">

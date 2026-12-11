@@ -7,7 +7,7 @@ const BADGES: Record<FileLanguage, { label: string; className: string }> = {
   javascript: { label: "JS", className: "text-yellow-500" },
   typescript: { label: "TS", className: "text-blue-500" },
   json: { label: "{}", className: "text-amber-500" },
-  markdown: { label: "M", className: "text-violet-500" },
+  markdown: { label: "M", className: "text-teal-500" },
   svg: { label: "◇", className: "text-pink-500" },
   text: { label: "≡", className: "text-muted-foreground" },
 };

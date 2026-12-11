@@ -68,8 +68,8 @@ export const LANGUAGE_META: Record<
   markdown: {
     label: "Markdown",
     monaco: "markdown",
-    color: "text-violet-500",
-    badge: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+    color: "text-teal-600",
+    badge: "bg-teal-500/10 text-teal-600 dark:text-teal-400",
   },
   svg: {
     label: "SVG",
