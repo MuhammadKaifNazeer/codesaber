@@ -75,9 +75,14 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const projectsRef = useRef<Project[]>([]);
 
-  projectsRef.current = projects;
+  useEffect(() => {
+    projectsRef.current = projects;
+  }, [projects]);
 
   useEffect(() => {
+    // Hydrate from localStorage after mount so the server-rendered shell
+    // stays deterministic. This runs once, by design.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setProjects(loadProjects());
     setLoaded(true);
   }, []);
@@ -284,7 +289,7 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
         (entry) => entry.id === projectId,
       );
       const file = project?.files.find((entry) => entry.id === fileId);
-      if (!file) return;
+      if (!project || !file) return;
 
       const dotIndex = file.name.lastIndexOf(".");
       const base = dotIndex > 0 ? file.name.slice(0, dotIndex) : file.name;

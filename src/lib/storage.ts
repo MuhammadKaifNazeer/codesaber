@@ -17,14 +17,14 @@ function getChannel(): BroadcastChannel | null {
   return channel;
 }
 
-export function loadProjects(): Project[] {
-  if (typeof window === "undefined") return [];
+const EMPTY_PROJECTS: Project[] = [];
+
+function parseProjects(raw: string | null): Project[] {
+  if (!raw) return EMPTY_PROJECTS;
 
   try {
-    const raw = window.localStorage.getItem(PROJECTS_STORAGE_KEY);
-    if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) return EMPTY_PROJECTS;
 
     return parsed
       .filter((entry): entry is Project => {
@@ -44,7 +44,17 @@ export function loadProjects(): Project[] {
         updatedAt: project.updatedAt ?? Date.now(),
       }));
   } catch {
-    return [];
+    return EMPTY_PROJECTS;
+  }
+}
+
+export function loadProjects(): Project[] {
+  if (typeof window === "undefined") return EMPTY_PROJECTS;
+
+  try {
+    return parseProjects(window.localStorage.getItem(PROJECTS_STORAGE_KEY));
+  } catch {
+    return EMPTY_PROJECTS;
   }
 }
 
@@ -79,4 +89,54 @@ export function subscribeToProjectUpdates(
 
   activeChannel.addEventListener("message", handler);
   return () => activeChannel.removeEventListener("message", handler);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  External store adapter (for useSyncExternalStore)                          */
+/* -------------------------------------------------------------------------- */
+
+let snapshotRaw: string | null = null;
+let snapshotProjects: Project[] = EMPTY_PROJECTS;
+
+/**
+ * Returns a cached snapshot so `useSyncExternalStore` can rely on reference
+ * equality between reads.
+ */
+export function getProjectsSnapshot(): Project[] {
+  if (typeof window === "undefined") return EMPTY_PROJECTS;
+
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(PROJECTS_STORAGE_KEY);
+  } catch {
+    raw = null;
+  }
+
+  if (raw === snapshotRaw) return snapshotProjects;
+
+  snapshotRaw = raw;
+  snapshotProjects = parseProjects(raw);
+  return snapshotProjects;
+}
+
+export function getServerProjectsSnapshot(): Project[] {
+  return EMPTY_PROJECTS;
+}
+
+export function subscribeToProjectStore(onChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+
+  const activeChannel = getChannel();
+  const onMessage = () => onChange();
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === PROJECTS_STORAGE_KEY) onChange();
+  };
+
+  activeChannel?.addEventListener("message", onMessage);
+  window.addEventListener("storage", onStorage);
+
+  return () => {
+    activeChannel?.removeEventListener("message", onMessage);
+    window.removeEventListener("storage", onStorage);
+  };
 }

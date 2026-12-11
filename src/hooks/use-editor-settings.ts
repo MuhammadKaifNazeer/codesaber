@@ -18,36 +18,34 @@ const DEFAULT_SETTINGS: EditorSettings = {
   tabSize: 2,
 };
 
+function readSettings(): EditorSettings {
+  if (typeof window === "undefined") return DEFAULT_SETTINGS;
+
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<EditorSettings>;
+    return { ...DEFAULT_SETTINGS, ...parsed };
+  } catch {
+    // Ignore corrupt preferences and fall back to defaults.
+    return DEFAULT_SETTINGS;
+  }
+}
+
 export function useEditorSettings() {
-  const [settings, setSettings] = useState<EditorSettings>(DEFAULT_SETTINGS);
-  const [loaded, setLoaded] = useState(false);
+  const [settings, setSettings] = useState<EditorSettings>(readSettings);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<EditorSettings>;
-        setSettings({ ...DEFAULT_SETTINGS, ...parsed });
-      }
-    } catch {
-      // Ignore corrupt preferences and fall back to defaults.
-    } finally {
-      setLoaded(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!loaded) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     } catch {
       // Preferences are non-critical.
     }
-  }, [settings, loaded]);
+  }, [settings]);
 
   const update = useCallback((patch: Partial<EditorSettings>) => {
     setSettings((previous) => ({ ...previous, ...patch }));
   }, []);
 
-  return { settings, update, loaded };
+  return { settings, update };
 }

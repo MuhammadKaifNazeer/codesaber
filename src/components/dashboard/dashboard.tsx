@@ -21,9 +21,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProjects } from "@/hooks/use-projects";
+import { useRouter } from "next/navigation";
 
 export function Dashboard() {
   const { projects, loaded } = useProjects();
+  const router = useRouter();
   const [query, setQuery] = React.useState("");
   const [newProjectOpen, setNewProjectOpen] = React.useState(false);
 
@@ -109,9 +111,7 @@ export function Dashboard() {
                   <Button
                     size="lg"
                     variant="outline"
-                    onClick={() => {
-                      window.location.href = `/project/${lastProject.id}`;
-                    }}
+                    onClick={() => router.push(`/project/${lastProject.id}`)}
                   >
                     Continue “{lastProject.name}”
                     <ArrowRight />
