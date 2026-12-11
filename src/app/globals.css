@@ -185,3 +185,23 @@
     linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 6%, transparent) 1px, transparent 1px);
   background-size: 44px 44px;
 }
+
+/*
+ * Radix waits for an `animationend` event before unmounting popups. When the
+ * tab is backgrounded (for example after opening a preview in a new tab),
+ * that event can be throttled or dropped, leaving an invisible-but-blocking
+ * overlay mounted. Skipping the exit animation keeps the UI reachable.
+ */
+[data-slot="dropdown-menu-content"][data-state="closed"],
+[data-slot="dropdown-menu-sub-content"][data-state="closed"],
+[data-slot="select-content"][data-state="closed"],
+[data-slot="popover-content"][data-state="closed"],
+[data-slot="tooltip-content"][data-state="closed"],
+[data-slot="dialog-content"][data-state="closed"],
+[data-slot="dialog-overlay"][data-state="closed"],
+[data-slot="alert-dialog-content"][data-state="closed"],
+[data-slot="alert-dialog-overlay"][data-state="closed"],
+[data-slot="sheet-content"][data-state="closed"],
+[data-slot="sheet-overlay"][data-state="closed"] {
+  animation: none !important;
+}
