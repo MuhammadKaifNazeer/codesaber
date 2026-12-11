@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  CircleSlash2,
   ExternalLink,
   Lock,
   Monitor,
@@ -85,7 +86,7 @@ export function LivePreview({
           })}
         </div>
 
-        <div className="flex min-w-0 flex-1 justify-center px-2">
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-2">
           <div className="flex h-6 w-full max-w-[420px] min-w-0 items-center gap-1.5 rounded-md border border-editor-border bg-background px-2 font-mono text-[10.5px] text-muted-foreground">
             <Lock className="size-3 shrink-0 text-emerald-500" />
             <span className="truncate">
@@ -96,10 +97,20 @@ export function LivePreview({
                 "ml-auto size-1.5 shrink-0 rounded-full",
                 live
                   ? "animate-pulse bg-emerald-500"
-                  : "bg-amber-500",
+                  : "bg-red-500",
               )}
             />
           </div>
+
+          {!live ? (
+            <span
+              role="status"
+              className="flex h-6 shrink-0 items-center gap-1 rounded-md border border-red-500/40 bg-red-500/10 px-1.5 text-[10px] font-medium whitespace-nowrap text-red-600 dark:text-red-400"
+            >
+              <CircleSlash2 className="size-3" />
+              Server stopped
+            </span>
+          ) : null}
         </div>
 
         <div className="flex items-center gap-0.5">
