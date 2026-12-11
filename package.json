@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
+    "@next/swc-linux-x64-gnu": "^16.5.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "jszip": "^3.10.2",
