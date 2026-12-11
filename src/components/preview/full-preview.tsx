@@ -68,7 +68,7 @@ export function FullPreview({ projectId }: { projectId: string }) {
             then open its preview.
           </p>
           <Button asChild className="mt-6">
-            <Link href="/">Back to dashboard</Link>
+            <Link href="/dashboard">Back to dashboard</Link>
           </Button>
         </div>
       </div>
@@ -122,7 +122,7 @@ export function FullPreview({ projectId }: { projectId: string }) {
           <TooltipContent side="top">Refresh</TooltipContent>
         </Tooltip>
         <Button asChild variant="ghost" size="icon-sm" aria-label="Dashboard">
-          <Link href="/">
+          <Link href="/dashboard">
             <ArrowLeft className="size-3.5" />
           </Link>
         </Button>

@@ -300,7 +300,7 @@ export function Workspace({ projectId }: { projectId: string }) {
             different browser. Projects are stored locally.
           </p>
           <Button asChild className="mt-6">
-            <Link href="/">Back to dashboard</Link>
+            <Link href="/dashboard">Back to dashboard</Link>
           </Button>
         </div>
       </div>
@@ -318,7 +318,7 @@ export function Workspace({ projectId }: { projectId: string }) {
               size="icon-xs"
               className="text-muted-foreground"
             >
-              <Link href="/" aria-label="Back to dashboard">
+              <Link href="/dashboard" aria-label="Back to dashboard">
                 <ChevronLeft />
               </Link>
             </Button>

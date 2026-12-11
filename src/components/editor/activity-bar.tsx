@@ -76,7 +76,7 @@ export function ActivityBar({
   return (
     <div className="z-40 flex w-12 shrink-0 flex-col items-center border-r border-editor-border bg-chrome">
       <Link
-        href="/"
+        href="/dashboard"
         className="flex h-12 w-12 items-center justify-center"
         aria-label="Back to dashboard"
       >
@@ -118,7 +118,7 @@ export function ActivityBar({
         <Tooltip>
           <TooltipTrigger asChild>
             <Link
-              href="/"
+              href="/dashboard"
               className="flex size-12 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
               aria-label="Back to dashboard"
             >
