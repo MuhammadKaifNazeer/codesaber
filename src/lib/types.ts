@@ -108,6 +108,73 @@ export function getExtension(name: string): string {
   return parts.length > 1 ? parts.pop()! : "";
 }
 
+/** Strip a trailing extension when it is one CodeForge recognises. */
+export function stripKnownExtension(name: string): string {
+  const trimmed = name.trim();
+  const extension = getExtension(trimmed);
+  if (!extension || !EXTENSION_TO_LANGUAGE[extension]) return trimmed;
+  return trimmed.slice(0, -(extension.length + 1));
+}
+
+export interface FileTypeOption {
+  language: FileLanguage;
+  label: string;
+  extension: string;
+  description: string;
+}
+
+/** Every file type a project can contain, in the order shown in the dialog. */
+export const FILE_TYPES: FileTypeOption[] = [
+  {
+    language: "html",
+    label: "HTML",
+    extension: "html",
+    description: "Page structure and markup",
+  },
+  {
+    language: "css",
+    label: "CSS",
+    extension: "css",
+    description: "Styles, layout and animation",
+  },
+  {
+    language: "javascript",
+    label: "JavaScript",
+    extension: "js",
+    description: "Browser scripts and logic",
+  },
+  {
+    language: "typescript",
+    label: "TypeScript",
+    extension: "ts",
+    description: "Typed scripts, compiled live",
+  },
+  {
+    language: "json",
+    label: "JSON",
+    extension: "json",
+    description: "Structured data",
+  },
+  {
+    language: "markdown",
+    label: "Markdown",
+    extension: "md",
+    description: "Docs, notes and READMEs",
+  },
+  {
+    language: "svg",
+    label: "SVG",
+    extension: "svg",
+    description: "Vector graphics and icons",
+  },
+  {
+    language: "text",
+    label: "Text",
+    extension: "txt",
+    description: "Plain unformatted text",
+  },
+];
+
 export function detectLanguage(name: string): FileLanguage {
   return EXTENSION_TO_LANGUAGE[getExtension(name)] ?? "text";
 }

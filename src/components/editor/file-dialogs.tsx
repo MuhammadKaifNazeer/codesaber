@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { FileIcon } from "@/components/editor/file-icon";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,14 +26,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  detectLanguage,
-  getExtension,
+  FILE_TYPES,
   isValidFileName,
+  stripKnownExtension,
+  type FileLanguage,
   type ProjectFile,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-const EXTENSIONS = ["html", "css", "js", "ts"] as const;
 
 export function validateFileName(
   name: string,
@@ -57,14 +57,21 @@ export function validateFileName(
   return null;
 }
 
-function starterContent(name: string, files: ProjectFile[]): string {
-  const language = detectLanguage(name);
-  const base = name.replace(/\.[^.]+$/, "");
+function starterContent(
+  fileName: string,
+  language: FileLanguage,
+  files: ProjectFile[],
+): string {
+  const base = stripKnownExtension(fileName) || fileName;
 
   switch (language) {
     case "html": {
-      const hasCss = files.some((file) => file.name === "styles.css");
-      const hasJs = files.some((file) => file.name === "script.js");
+      const hasCss = files.some(
+        (file) => file.name.toLowerCase() === "styles.css",
+      );
+      const hasJs = files.some(
+        (file) => file.name.toLowerCase() === "script.js",
+      );
       return `<!DOCTYPE html>
 <html lang="en">
   <head>
@@ -79,15 +86,19 @@ ${hasJs ? '    <script src="script.js"></script>\n' : ""}  </body>
 `;
     }
     case "css":
-      return `/* ${name} */\n\n`;
+      return `/* ${fileName} */\n\n`;
     case "javascript":
-      return `// ${name}\n\n`;
+      return `// ${fileName}\n\n`;
     case "typescript":
-      return `// ${name}\n\n`;
+      return `// ${fileName}\n\n`;
     case "json":
-      return `{\n  \n}\n`;
-    default:
-      return "";
+      return `{\n  "name": "${base}"\n}\n`;
+    case "markdown":
+      return `# ${base}\n\n`;
+    case "svg":
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">\n  <circle cx="12" cy="12" r="9" />\n</svg>\n`;
+    case "text":
+      return `${base}\n\n`;
   }
 }
 
@@ -106,12 +117,12 @@ export function NewFileDialog({
 }: NewFileDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>New file</DialogTitle>
           <DialogDescription>
-            Add a file to this project. Pick an extension so the editor knows
-            how to highlight it.
+            Enter a file name and choose its type. Both fields are required —
+            the extension is added from the type.
           </DialogDescription>
         </DialogHeader>
 
@@ -135,68 +146,150 @@ function NewFileForm({
   onClose: () => void;
 }) {
   const [name, setName] = React.useState("");
+  const [language, setLanguage] = React.useState<FileLanguage | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
-  function applyExtension(extension: string) {
-    const trimmed = name.trim();
-    const currentExtension = getExtension(trimmed);
-    const base = currentExtension
-      ? trimmed.slice(0, -(currentExtension.length + 1))
-      : trimmed;
-    setName(`${base || "file"}.${extension}`);
-    setError(null);
-  }
+  const base = stripKnownExtension(name);
+  const selectedType = FILE_TYPES.find((type) => type.language === language);
+  const finalName =
+    base && selectedType ? `${base}.${selectedType.extension}` : null;
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const validation = validateFileName(name, files);
+
+    if (!name.trim()) {
+      setError("Enter a file name.");
+      return;
+    }
+    if (!selectedType) {
+      setError("Choose a file type.");
+      return;
+    }
+    if (!base) {
+      setError("Enter a file name before the extension.");
+      return;
+    }
+
+    const fileName = `${base}.${selectedType.extension}`;
+    const validation = validateFileName(fileName, files);
     if (validation) {
       setError(validation);
       return;
     }
-    const trimmed = name.trim();
-    onCreate(trimmed, starterContent(trimmed, files));
+
+    onCreate(
+      fileName,
+      starterContent(fileName, selectedType.language, files),
+    );
     onClose();
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-5">
       <div className="space-y-2">
-        <Label htmlFor="new-file-name">File name</Label>
+        <Label htmlFor="new-file-name" className="flex items-center gap-1">
+          File name
+          <span className="text-destructive" aria-hidden="true">
+            *
+          </span>
+        </Label>
         <Input
           id="new-file-name"
           autoFocus
+          required
           value={name}
           onChange={(event) => {
             setName(event.target.value);
             setError(null);
           }}
-          placeholder="about.html"
+          placeholder="about"
           spellCheck={false}
+          autoComplete="off"
+          aria-required="true"
           aria-invalid={Boolean(error)}
         />
-        {error ? (
-          <p className="text-xs text-destructive">{error}</p>
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            HTML, CSS, JS, TS, JSON, Markdown and SVG are supported.
-          </p>
-        )}
+        <p className="text-xs text-muted-foreground">
+          {finalName ? (
+            <>
+              Will be created as{" "}
+              <span className="font-mono text-foreground">{finalName}</span>
+            </>
+          ) : (
+            "Use letters, numbers, dots, dashes or underscores."
+          )}
+        </p>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {EXTENSIONS.map((extension) => (
-          <button
-            key={extension}
-            type="button"
-            onClick={() => applyExtension(extension)}
-            className={cn(
-              "rounded-md border px-2 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-foreground",
-            )}
-          >
-            .{extension}
-          </button>
-        ))}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <Label className="flex items-center gap-1">
+            File type
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
+          <span className="text-[11px] text-muted-foreground">
+            {FILE_TYPES.length} supported types
+          </span>
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-label="File type"
+          aria-required="true"
+          className="grid grid-cols-2 gap-2"
+        >
+          {FILE_TYPES.map((type) => {
+            const selected = language === type.language;
+            return (
+              <button
+                key={type.language}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => {
+                  setLanguage(type.language);
+                  setError(null);
+                }}
+                className={cn(
+                  "flex items-start gap-2.5 rounded-lg border p-2.5 text-left outline-none transition-all focus-visible:ring-3 focus-visible:ring-ring/50",
+                  selected
+                    ? "border-primary bg-primary/5 ring-1 ring-primary"
+                    : "border-border hover:border-foreground/25 hover:bg-muted/50",
+                )}
+              >
+                <span
+                  className={cn(
+                    "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md",
+                    selected
+                      ? "bg-primary text-primary-foreground [&_span]:text-primary-foreground"
+                      : "bg-muted",
+                  )}
+                >
+                  <FileIcon
+                    language={type.language}
+                    className="w-auto text-[10px]"
+                  />
+                </span>
+                <span className="min-w-0">
+                  <span className="flex items-baseline gap-1.5">
+                    <span className="text-xs font-medium">{type.label}</span>
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      .{type.extension}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
+                    {type.description}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div aria-live="polite" className="min-h-4">
+        {error ? <p className="text-xs text-destructive">{error}</p> : null}
       </div>
 
       <DialogFooter>
@@ -205,7 +298,7 @@ function NewFileForm({
         </Button>
         <Button type="submit">
           <FilePlus2 />
-          Create file
+          {finalName ? `Create ${finalName}` : "Create file"}
         </Button>
       </DialogFooter>
     </form>
