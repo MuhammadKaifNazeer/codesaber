@@ -9,8 +9,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { useSession } from "next-auth/react";
+import { toast } from "sonner";
 
-import { broadcastProjectUpdate, loadProjects, persistProjects } from "@/lib/storage";
+import { broadcastProjectUpdate } from "@/lib/storage";
 import { createProject as createProjectFromTemplate } from "@/lib/templates";
 import {
   detectLanguage,
@@ -23,9 +25,9 @@ import {
 interface ProjectsContextValue {
   projects: Project[];
   loaded: boolean;
-  createProject: (name: string, templateId: ProjectTemplateId) => Project;
-  deleteProject: (projectId: string) => void;
-  duplicateProject: (projectId: string) => Project | null;
+  createProject: (name: string, templateId: ProjectTemplateId) => Promise<Project>;
+  deleteProject: (projectId: string) => Promise<void>;
+  duplicateProject: (projectId: string) => Promise<Project | null>;
   updateProject: (
     projectId: string,
     patch: Partial<Pick<Project, "name" | "description" | "entryFileId">>,
@@ -70,75 +72,225 @@ function rewriteReferences(
   });
 }
 
+async function patchProjectOnServer(
+  project: Project,
+  keepalive = false,
+): Promise<void> {
+  try {
+    const response = await fetch(`/api/projects/${project.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      keepalive,
+      body: JSON.stringify({
+        name: project.name,
+        description: project.description,
+        entryFileId: project.entryFileId,
+        files: project.files,
+      }),
+    });
+    if (!response.ok && response.status !== 401) {
+      console.error("Failed to save project", response.status);
+    }
+  } catch (error) {
+    console.error("Failed to save project", error);
+  }
+}
+
 export function ProjectsProvider({ children }: { children: React.ReactNode }) {
+  const { data: session, status } = useSession();
+  const userId = session?.user?.id ?? null;
+
   const [projects, setProjects] = useState<Project[]>([]);
   const [loaded, setLoaded] = useState(false);
   const projectsRef = useRef<Project[]>([]);
+  const pendingTimersRef = useRef<Map<string, number>>(new Map());
+  const dirtyProjectIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     projectsRef.current = projects;
   }, [projects]);
 
   useEffect(() => {
-    // Hydrate from localStorage after mount so the server-rendered shell
-    // stays deterministic. This runs once, by design.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setProjects(loadProjects());
-    setLoaded(true);
-  }, []);
+    if (status === "loading") return;
 
-  useEffect(() => {
-    if (!loaded) return;
+    if (!userId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset store on sign-out
+      setProjects([]);
+      setLoaded(true);
+      return;
+    }
 
-    const timeout = window.setTimeout(() => {
-      persistProjects(projects);
-      for (const project of projects) {
-        broadcastProjectUpdate(project.id);
-      }
-    }, 350);
+    let cancelled = false;
+    setLoaded(false);
 
-    return () => window.clearTimeout(timeout);
-  }, [projects, loaded]);
+    fetch("/api/projects")
+      .then(async (response) => {
+        if (!response.ok) return [];
+        const data = (await response.json()) as { projects?: Project[] };
+        return Array.isArray(data.projects) ? data.projects : [];
+      })
+      .then((fetched) => {
+        if (cancelled) return;
+        setProjects(fetched);
+        setLoaded(true);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.error("Failed to load projects", error);
+        setProjects([]);
+        setLoaded(true);
+      });
 
-  useEffect(() => {
-    if (!loaded) return;
-
-    const flush = () => persistProjects(projectsRef.current);
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") flush();
-    };
-
-    window.addEventListener("beforeunload", flush);
-    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      window.removeEventListener("beforeunload", flush);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+      cancelled = true;
     };
-  }, [loaded]);
+  }, [status, userId]);
 
-  const saveNow = useCallback(() => {
-    persistProjects(projectsRef.current);
-    for (const project of projectsRef.current) {
-      broadcastProjectUpdate(project.id);
+  const flushProject = useCallback((projectId: string, keepalive = false) => {
+    const timer = pendingTimersRef.current.get(projectId);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      pendingTimersRef.current.delete(projectId);
+    }
+    dirtyProjectIdsRef.current.delete(projectId);
+
+    const project = projectsRef.current.find((entry) => entry.id === projectId);
+    if (project) {
+      void patchProjectOnServer(project, keepalive);
     }
   }, []);
 
-  const createProject = useCallback(
-    (name: string, templateId: ProjectTemplateId) => {
-      const project = createProjectFromTemplate(name, templateId);
-      setProjects((previous) => [project, ...previous]);
-      return project;
+  const flushAll = useCallback(
+    (keepalive = false) => {
+      const dirtyIds = Array.from(dirtyProjectIdsRef.current);
+      for (const id of dirtyIds) {
+        flushProject(id, keepalive);
+      }
+    },
+    [flushProject],
+  );
+
+  useEffect(() => {
+    const onBeforeUnload = () => flushAll(true);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushAll(true);
+    };
+
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [flushAll]);
+
+  const scheduleProjectSave = useCallback(
+    (project: Project, delayMs = 450) => {
+      broadcastProjectUpdate(project);
+      dirtyProjectIdsRef.current.add(project.id);
+
+      const existing = pendingTimersRef.current.get(project.id);
+      if (existing !== undefined) {
+        window.clearTimeout(existing);
+      }
+
+      if (delayMs === 0) {
+        pendingTimersRef.current.delete(project.id);
+        dirtyProjectIdsRef.current.delete(project.id);
+        void patchProjectOnServer(project);
+        return;
+      }
+
+      const timer = window.setTimeout(() => {
+        pendingTimersRef.current.delete(project.id);
+        dirtyProjectIdsRef.current.delete(project.id);
+        const latest =
+          projectsRef.current.find((entry) => entry.id === project.id) ??
+          project;
+        void patchProjectOnServer(latest);
+      }, delayMs);
+
+      pendingTimersRef.current.set(project.id, timer);
     },
     [],
   );
 
-  const deleteProject = useCallback((projectId: string) => {
+  const saveNow = useCallback(() => {
+    flushAll(false);
+    for (const project of projectsRef.current) {
+      broadcastProjectUpdate(project);
+    }
+  }, [flushAll]);
+
+  const createProject = useCallback(
+    async (name: string, templateId: ProjectTemplateId) => {
+      const localProject = createProjectFromTemplate(name, templateId);
+      setProjects((previous) => [localProject, ...previous]);
+
+      try {
+        const response = await fetch("/api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: localProject.id,
+            name: localProject.name,
+            description: localProject.description,
+            files: localProject.files,
+            entryFileId: localProject.entryFileId,
+          }),
+        });
+        if (!response.ok) {
+          throw new Error("Could not create project");
+        }
+        const data = (await response.json()) as { project?: Project };
+        if (data.project) {
+          setProjects((previous) =>
+            previous.map((entry) =>
+              entry.id === localProject.id ? data.project! : entry,
+            ),
+          );
+          return data.project;
+        }
+      } catch (error) {
+        setProjects((previous) =>
+          previous.filter((entry) => entry.id !== localProject.id),
+        );
+        toast.error("Could not save project to database");
+        throw error;
+      }
+
+      return localProject;
+    },
+    [],
+  );
+
+  const deleteProject = useCallback(async (projectId: string) => {
+    const timer = pendingTimersRef.current.get(projectId);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      pendingTimersRef.current.delete(projectId);
+    }
+    dirtyProjectIdsRef.current.delete(projectId);
+
+    const previousSnapshot = projectsRef.current;
     setProjects((previous) =>
       previous.filter((project) => project.id !== projectId),
     );
+
+    try {
+      const response = await fetch(`/api/projects/${projectId}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        throw new Error("Failed to delete project");
+      }
+    } catch {
+      setProjects(previousSnapshot);
+      toast.error("Could not delete project");
+    }
   }, []);
 
-  const duplicateProject = useCallback((projectId: string) => {
+  const duplicateProject = useCallback(async (projectId: string) => {
     const source = projectsRef.current.find(
       (project) => project.id === projectId,
     );
@@ -163,20 +315,70 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
     };
 
     setProjects((previous) => [copy, ...previous]);
+
+    try {
+      const response = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: copy.id,
+          name: copy.name,
+          description: copy.description,
+          files: copy.files,
+          entryFileId: copy.entryFileId,
+        }),
+      });
+      if (!response.ok) {
+        throw new Error("Failed to duplicate project");
+      }
+      const data = (await response.json()) as { project?: Project };
+      if (data.project) {
+        setProjects((previous) =>
+          previous.map((item) => (item.id === copy.id ? data.project! : item)),
+        );
+        return data.project;
+      }
+    } catch {
+      setProjects((previous) => previous.filter((item) => item.id !== copy.id));
+      toast.error("Could not duplicate project");
+      return null;
+    }
+
     return copy;
   }, []);
 
+  const mutateProject = useCallback(
+    (
+      projectId: string,
+      updater: (project: Project) => Project | null,
+      delayMs = 0,
+    ) => {
+      let updatedProject: Project | null = null;
+      setProjects((previous) =>
+        previous.map((project) => {
+          if (project.id !== projectId) return project;
+          const next = updater(project);
+          if (!next) return project;
+          updatedProject = next;
+          return next;
+        }),
+      );
+      if (updatedProject) {
+        scheduleProjectSave(updatedProject, delayMs);
+      }
+    },
+    [scheduleProjectSave],
+  );
+
   const updateProject = useCallback<ProjectsContextValue["updateProject"]>(
     (projectId, patch) => {
-      setProjects((previous) =>
-        previous.map((project) =>
-          project.id === projectId
-            ? { ...project, ...patch, updatedAt: Date.now() }
-            : project,
-        ),
-      );
+      mutateProject(projectId, (project) => ({
+        ...project,
+        ...patch,
+        updatedAt: Date.now(),
+      }));
     },
-    [],
+    [mutateProject],
   );
 
   const addFile = useCallback<ProjectsContextValue["addFile"]>(
@@ -188,150 +390,136 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
         content,
       };
 
-      setProjects((previous) =>
-        previous.map((project) => {
-          if (
-            project.id !== projectId ||
-            project.files.some(
-              (existing) =>
-                existing.name.toLowerCase() === file.name.toLowerCase(),
-            )
-          ) {
-            return project;
-          }
-          return {
-            ...project,
-            files: [...project.files, file],
-            updatedAt: Date.now(),
-          };
-        }),
-      );
+      mutateProject(projectId, (project) => {
+        if (
+          project.files.some(
+            (existing) =>
+              existing.name.toLowerCase() === file.name.toLowerCase(),
+          )
+        ) {
+          return null;
+        }
+        return {
+          ...project,
+          files: [...project.files, file],
+          updatedAt: Date.now(),
+        };
+      });
 
       return file;
     },
-    [],
+    [mutateProject],
   );
 
   const updateFileContent = useCallback<
     ProjectsContextValue["updateFileContent"]
-  >((projectId, fileId, content) => {
-    setProjects((previous) =>
-      previous.map((project) => {
-        if (project.id !== projectId) return project;
-        const files = project.files.map((file) =>
-          file.id === fileId ? { ...file, content } : file,
-        );
-        return { ...project, files, updatedAt: Date.now() };
-      }),
-    );
-  }, []);
+  >(
+    (projectId, fileId, content) => {
+      mutateProject(
+        projectId,
+        (project) => {
+          const files = project.files.map((file) =>
+            file.id === fileId ? { ...file, content } : file,
+          );
+          return { ...project, files, updatedAt: Date.now() };
+        },
+        450,
+      );
+    },
+    [mutateProject],
+  );
 
   const renameFile = useCallback<ProjectsContextValue["renameFile"]>(
     (projectId, fileId, newName) => {
       const trimmed = newName.trim();
-      setProjects((previous) =>
-        previous.map((project) => {
-          if (project.id !== projectId) return project;
-          const target = project.files.find((file) => file.id === fileId);
-          if (!target) return project;
-          if (
-            project.files.some(
-              (file) =>
-                file.id !== fileId &&
-                file.name.toLowerCase() === trimmed.toLowerCase(),
-            )
-          ) {
-            return project;
-          }
+      mutateProject(projectId, (project) => {
+        const target = project.files.find((file) => file.id === fileId);
+        if (!target) return null;
+        if (
+          project.files.some(
+            (file) =>
+              file.id !== fileId &&
+              file.name.toLowerCase() === trimmed.toLowerCase(),
+          )
+        ) {
+          return null;
+        }
 
-          const files = project.files.map((file) =>
-            file.id === fileId
-              ? {
-                  ...file,
-                  name: trimmed,
-                  language: detectLanguage(trimmed),
-                }
-              : file,
-          );
+        const files = project.files.map((file) =>
+          file.id === fileId
+            ? {
+                ...file,
+                name: trimmed,
+                language: detectLanguage(trimmed),
+              }
+            : file,
+        );
 
-          return {
-            ...project,
-            files: rewriteReferences(files, target.name, trimmed),
-            updatedAt: Date.now(),
-          };
-        }),
-      );
+        return {
+          ...project,
+          files: rewriteReferences(files, target.name, trimmed),
+          updatedAt: Date.now(),
+        };
+      });
     },
-    [],
+    [mutateProject],
   );
 
   const deleteFile = useCallback<ProjectsContextValue["deleteFile"]>(
     (projectId, fileId) => {
-      setProjects((previous) =>
-        previous.map((project) => {
-          if (project.id !== projectId) return project;
-          const files = project.files.filter((file) => file.id !== fileId);
-          const entryFileId =
-            project.entryFileId === fileId
-              ? (files.find((file) => file.language === "html")?.id ?? null)
-              : project.entryFileId;
+      mutateProject(projectId, (project) => {
+        const files = project.files.filter((file) => file.id !== fileId);
+        const entryFileId =
+          project.entryFileId === fileId
+            ? (files.find((file) => file.language === "html")?.id ?? null)
+            : project.entryFileId;
 
-          return { ...project, files, entryFileId, updatedAt: Date.now() };
-        }),
-      );
+        return { ...project, files, entryFileId, updatedAt: Date.now() };
+      });
     },
-    [],
+    [mutateProject],
   );
 
   const duplicateFile = useCallback<ProjectsContextValue["duplicateFile"]>(
     (projectId, fileId) => {
-      const project = projectsRef.current.find(
-        (entry) => entry.id === projectId,
-      );
-      const file = project?.files.find((entry) => entry.id === fileId);
-      if (!project || !file) return;
+      mutateProject(projectId, (project) => {
+        const file = project.files.find((entry) => entry.id === fileId);
+        if (!file) return null;
 
-      const dotIndex = file.name.lastIndexOf(".");
-      const base = dotIndex > 0 ? file.name.slice(0, dotIndex) : file.name;
-      const extension = dotIndex > 0 ? file.name.slice(dotIndex) : "";
-      let index = 1;
-      let name = `${base}-copy${extension}`;
-      while (
-        project.files.some(
-          (entry) => entry.name.toLowerCase() === name.toLowerCase(),
-        )
-      ) {
-        index += 1;
-        name = `${base}-copy-${index}${extension}`;
-      }
+        const dotIndex = file.name.lastIndexOf(".");
+        const base = dotIndex > 0 ? file.name.slice(0, dotIndex) : file.name;
+        const extension = dotIndex > 0 ? file.name.slice(dotIndex) : "";
+        let index = 1;
+        let name = `${base}-copy${extension}`;
+        while (
+          project.files.some(
+            (entry) => entry.name.toLowerCase() === name.toLowerCase(),
+          )
+        ) {
+          index += 1;
+          name = `${base}-copy-${index}${extension}`;
+        }
 
-      const copy: ProjectFile = { ...file, id: uid(), name };
-      setProjects((previous) =>
-        previous.map((entry) =>
-          entry.id === projectId
-            ? {
-                ...entry,
-                files: [...entry.files, copy],
-                updatedAt: Date.now(),
-              }
-            : entry,
-        ),
-      );
+        const copy: ProjectFile = { ...file, id: uid(), name };
+        return {
+          ...project,
+          files: [...project.files, copy],
+          updatedAt: Date.now(),
+        };
+      });
     },
-    [],
+    [mutateProject],
   );
 
   const setEntryFile = useCallback<ProjectsContextValue["setEntryFile"]>(
     (projectId, fileId) => {
-      setProjects((previous) =>
-        previous.map((project) =>
-          project.id === projectId
-            ? { ...project, entryFileId: fileId, updatedAt: Date.now() }
-            : project,
-        ),
-      );
+      mutateProject(projectId, (project) => ({
+        ...project,
+        entryFileId: fileId,
+        updatedAt: Date.now(),
+      }));
     },
-    [],
+    [mutateProject],
   );
 
   const value = useMemo<ProjectsContextValue>(

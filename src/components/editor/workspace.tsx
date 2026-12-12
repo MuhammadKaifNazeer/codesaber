@@ -37,6 +37,7 @@ import { FileExplorer } from "@/components/editor/file-explorer";
 import { FileIcon } from "@/components/editor/file-icon";
 import { LivePreview } from "@/components/editor/live-preview";
 import { StatusBar } from "@/components/editor/status-bar";
+import { UserNav } from "@/components/auth/user-nav";
 import { LogoMark } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,6 @@ import { useEditorSettings, type EditorSettings } from "@/hooks/use-editor-setti
 import { useProjects } from "@/hooks/use-projects";
 import { downloadFile, downloadProjectZip, slugify } from "@/lib/download";
 import { buildPreviewHtml } from "@/lib/preview";
-import { loadProjects } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { loadWorkspace, saveWorkspace, type StoredWorkspace } from "@/lib/workspace-state";
 import type { Project, ProjectFile } from "@/lib/types";
@@ -95,14 +95,8 @@ export function Workspace({ projectId }: { projectId: string }) {
         restoredWorkspace.open.includes(PREVIEW_TAB_ID),
     ),
   );
-  const [previewHtml, setPreviewHtml] = React.useState(() => {
-    if (typeof window === "undefined") return "";
-    if (!restoredWorkspace?.open.includes(PREVIEW_TAB_ID)) return "";
-    const storedProject = loadProjects().find(
-      (entry) => entry.id === projectId,
-    );
-    return storedProject ? buildPreviewHtml(storedProject) : "";
-  });
+  const [previewHtml, setPreviewHtml] = React.useState("");
+  const previewInitializedRef = React.useRef(false);
   const [previewNonce, setPreviewNonce] = React.useState(0);
   const [cursorState, setCursorState] = React.useState<{
     fileId: string;
@@ -259,6 +253,14 @@ export function Workspace({ projectId }: { projectId: string }) {
     }, 200);
     return () => window.clearTimeout(timeout);
   }, [projectId, workspaceSnapshot, resizingSplit]);
+
+  // Build the initial preview snapshot once the project arrives from the DB
+  // if the Live Preview tab was restored open across reload.
+  React.useEffect(() => {
+    if (!project || !previewRequested || previewInitializedRef.current) return;
+    previewInitializedRef.current = true;
+    setPreviewHtml(buildPreviewHtml(project));
+  }, [project, previewRequested]);
 
   // Rebuild the preview as the user types while the live server is running.
   React.useEffect(() => {
@@ -677,8 +679,7 @@ export function Workspace({ projectId }: { projectId: string }) {
             Project not found
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            This project may have been deleted, or it was created in a
-            different browser. Projects are stored locally.
+            This project may have been deleted, or you do not have access to it.
           </p>
           <Button asChild className="mt-6">
             <Link href="/dashboard">Back to dashboard</Link>
@@ -806,6 +807,7 @@ export function Workspace({ projectId }: { projectId: string }) {
           </DropdownMenu>
 
           <ThemeToggle />
+          <UserNav compact />
 
           <Tooltip>
             <TooltipTrigger asChild>

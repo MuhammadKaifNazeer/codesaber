@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { FileCode2, ListChecks, PanelsTopLeft } from "lucide-react";
+import { FileCode2, ListChecks, Loader2, PanelsTopLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -42,8 +42,8 @@ export function NewProjectDialog({
         <DialogHeader>
           <DialogTitle>Create a new project</DialogTitle>
           <DialogDescription>
-            Pick a name and a starting point. Everything is stored in your
-            browser — no account required.
+            Pick a name and a starting point. Your project is saved to your
+            CodeSaber account.
           </DialogDescription>
         </DialogHeader>
 
@@ -62,15 +62,25 @@ function NewProjectForm({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [name, setName] = React.useState("");
   const [template, setTemplate] = React.useState<ProjectTemplateId>("blank");
+  const [submitting, setSubmitting] = React.useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const project = createProject(name.trim() || "Untitled project", template);
-    onClose();
-    toast.success("Project created", {
-      description: `“${project.name}” is ready to edit.`,
-    });
-    router.push(`/project/${project.id}`);
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const project = await createProject(
+        name.trim() || "Untitled project",
+        template,
+      );
+      onClose();
+      toast.success("Project created", {
+        description: `“${project.name}” is ready to edit.`,
+      });
+      router.push(`/project/${project.id}`);
+    } catch {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -127,12 +137,26 @@ function NewProjectForm({ onClose }: { onClose: () => void }) {
       </div>
 
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onClose}
+          disabled={submitting}
+        >
           Cancel
         </Button>
-        <Button type="submit">
-          <FileCode2 />
-          Create project
+        <Button type="submit" disabled={submitting}>
+          {submitting ? (
+            <>
+              <Loader2 className="animate-spin" />
+              Creating…
+            </>
+          ) : (
+            <>
+              <FileCode2 />
+              Create project
+            </>
+          )}
         </Button>
       </DialogFooter>
     </form>

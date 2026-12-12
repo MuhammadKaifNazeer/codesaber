@@ -78,8 +78,8 @@ export function ProjectCard({ project }: { project: Project }) {
     toast.success("Project renamed");
   }
 
-  function handleDuplicate() {
-    const copy = duplicateProject(project.id);
+  async function handleDuplicate() {
+    const copy = await duplicateProject(project.id);
     if (copy) {
       toast.success("Project duplicated", { description: copy.name });
     }

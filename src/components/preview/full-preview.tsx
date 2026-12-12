@@ -12,39 +12,55 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { buildPreviewHtml } from "@/lib/preview";
-import {
-  getProjectsSnapshot,
-  getServerProjectsSnapshot,
-  subscribeToProjectStore,
-} from "@/lib/storage";
-
-const subscribeNoop = () => () => {};
-const getClient = () => true;
-const getServer = () => false;
+import { subscribeToProjectUpdates } from "@/lib/storage";
+import type { Project } from "@/lib/types";
 
 export function FullPreview({ projectId }: { projectId: string }) {
-  const isClient = React.useSyncExternalStore(
-    subscribeNoop,
-    getClient,
-    getServer,
-  );
-  const projects = React.useSyncExternalStore(
-    subscribeToProjectStore,
-    getProjectsSnapshot,
-    getServerProjectsSnapshot,
-  );
-  const project = projects.find((entry) => entry.id === projectId) ?? null;
+  const [project, setProject] = React.useState<Project | null>(null);
+  const [loaded, setLoaded] = React.useState(false);
+  const [nonce, setNonce] = React.useState(0);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/projects/${projectId}`)
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const data = (await response.json()) as { project?: Project };
+        return data.project ?? null;
+      })
+      .then((fetched) => {
+        if (cancelled) return;
+        setProject(fetched);
+        setLoaded(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setProject(null);
+        setLoaded(true);
+      });
+
+    const unsubscribe = subscribeToProjectUpdates((updated) => {
+      if (updated.id === projectId) {
+        setProject(updated);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [projectId]);
+
   const html = React.useMemo(
     () => (project ? buildPreviewHtml(project) : ""),
     [project],
   );
-  const [nonce, setNonce] = React.useState(0);
 
   React.useEffect(() => {
     if (project) document.title = `${project.name} — Live preview`;
   }, [project]);
 
-  if (!isClient) {
+  if (!loaded) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -64,8 +80,7 @@ export function FullPreview({ projectId }: { projectId: string }) {
             Preview unavailable
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            This project does not exist in this browser. Create a project first,
-            then open its preview.
+            This project could not be found or you do not have access to it.
           </p>
           <Button asChild className="mt-6">
             <Link href="/dashboard">Back to dashboard</Link>

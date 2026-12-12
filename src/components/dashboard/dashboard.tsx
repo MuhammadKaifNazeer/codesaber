@@ -3,7 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowLeft, FolderCode, FolderPlus, Plus, Search, X } from "lucide-react";
+import { useSession } from "next-auth/react";
 
+import { UserNav } from "@/components/auth/user-nav";
 import { GithubButton } from "@/components/github-button";
 import { Logo } from "@/components/logo";
 import { NewProjectDialog } from "@/components/dashboard/new-project-dialog";
@@ -16,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useProjects } from "@/hooks/use-projects";
 
 export function Dashboard() {
+  const { data: session } = useSession();
   const { projects, loaded } = useProjects();
   const [query, setQuery] = React.useState("");
   const [newProjectOpen, setNewProjectOpen] = React.useState(false);
@@ -71,9 +74,10 @@ export function Dashboard() {
             </Button>
             <GithubButton variant="outline" compactOnMobile />
             <ThemeToggle />
+            <UserNav compact />
             <Button
               size="sm"
-              className="ml-1"
+              className="ml-0.5"
               onClick={() => setNewProjectOpen(true)}
             >
               <Plus />
@@ -101,14 +105,17 @@ export function Dashboard() {
                   <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-primary">
                     <FolderCode className="size-3" />
                   </span>
-                  Local-first workspace
+                  {session?.user?.username
+                    ? `@${session.user.username} · Cloud workspace`
+                    : "Cloud workspace"}
                 </Badge>
                 <h1 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
                   Your projects
                 </h1>
                 <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">
-                  Everything you build lives in this browser. Open a project,
-                  start another, or export your work whenever you like.
+                  Every project is saved to your CodeSaber account in
+                  PostgreSQL. Open a workspace, create another, or export your
+                  code anytime.
                 </p>
               </div>
 
@@ -125,7 +132,7 @@ export function Dashboard() {
                 {[
                   ["Projects", projects.length],
                   ["Files", totalFiles],
-                  ["Stored", "Locally"],
+                  ["Stored", "PostgreSQL"],
                 ].map(([label, value]) => (
                   <div key={label} className="bg-background/80 px-3 py-2.5">
                     <dt className="text-[11px] text-muted-foreground">{label}</dt>
@@ -229,7 +236,7 @@ export function Dashboard() {
           <span>
             CodeSaber — built with Next.js, shadcn/ui and Monaco.
           </span>
-          <span>Projects are stored locally in your browser.</span>
+          <span>Projects are stored in Neon PostgreSQL.</span>
         </div>
       </footer>
 

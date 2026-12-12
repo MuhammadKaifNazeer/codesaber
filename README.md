@@ -8,8 +8,7 @@ web projects. Write HTML, CSS, JavaScript and TypeScript, watch a live preview
 update as you type, split files and the preview side by side, and export your
 project as a ZIP — no setup or local install required.
 
-Everything runs in the browser: projects live in `localStorage`, the editor is
-Monaco, and TypeScript is compiled on the fly with Sucrase.
+Everything runs cleanly on the web: projects and user accounts are stored in Neon PostgreSQL with Drizzle ORM, authentication uses Auth.js with GitHub OAuth, the editor is Monaco, and TypeScript is compiled on the fly with Sucrase.
 
 ## Features
 
@@ -37,8 +36,8 @@ Monaco, and TypeScript is compiled on the fly with Sucrase.
   transpiled with Sucrase and injected into the preview.
 - **Export** — download the whole project as a ZIP (plus a README) or download
   the active file on its own.
-- **Persistence** — projects and editor preferences are stored in the browser
-  and survive reloads.
+- **GitHub OAuth + unique usernames** — sign in at `/auth` via Auth.js and claim a unique `@username` during onboarding.
+- **Neon PostgreSQL persistence** — projects, files, users, and sessions are persisted in Neon PostgreSQL via Drizzle ORM; open editor tabs and split view survive page reloads.
 - **Dark / light theme** — powered by `next-themes`, including matching Monaco
   themes.
 
@@ -64,6 +63,10 @@ npm start      # serve the production build
 
 | Variable | Required | Description |
 | --- | --- | --- |
+| `DATABASE_URL` | Yes | Neon PostgreSQL connection string used by Drizzle ORM and Auth.js. |
+| `AUTH_SECRET` | Yes | Secret used by Auth.js to sign session tokens. |
+| `GITHUB_CLIENT_ID` | Yes | GitHub OAuth App Client ID. |
+| `GITHUB_CLIENT_SECRET` | Yes | GitHub OAuth App Client Secret. |
 | `NEXT_PUBLIC_REPO_URL` | No | Overrides the public repository URL used for GitHub links (defaults to `https://github.com/MuhammadKaifNazeer/codesaber`). |
 
 Copy `.env.example` to `.env.local` to set it.
@@ -80,7 +83,8 @@ Copy `.env.example` to `.env.local` to set it.
 
 | Area | Implementation |
 | --- | --- |
-| Projects | `src/hooks/use-projects.tsx` — a context provider backed by `localStorage` with debounced writes |
+| Projects | `src/hooks/use-projects.tsx` & `src/app/api/projects/` — synced to Neon PostgreSQL via Drizzle ORM (`src/db/schema.ts`) |
+| Auth | `src/auth.ts` — Auth.js with GitHub OAuth, Drizzle adapter, and unique `@username` onboarding |
 | Templates | `src/lib/templates.ts` — starter, landing page and TypeScript task app |
 | Preview | `src/lib/preview.ts` — inlines stylesheets, compiles TypeScript, injects scripts and an error overlay |
 | Cross-tab sync | `src/lib/storage.ts` — `BroadcastChannel` plus a `useSyncExternalStore` adapter |
@@ -91,6 +95,8 @@ Copy `.env.example` to `.env.local` to set it.
 ### Routes
 
 - `/` — landing page
+- `/auth` — GitHub OAuth sign-in page
+- `/onboarding/username` — unique `@username` selection after sign-up
 - `/dashboard` — project dashboard (`/dashboard?new=1` opens the New Project dialog)
 - `/project/[id]` — the workspace
 - `/preview/[id]` — full-page live preview
@@ -133,7 +139,7 @@ generated files (`.next/`, `node_modules/`, build output).
 
 ## Stack
 
-Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS v4 ·
+Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Auth.js · Drizzle ORM · Neon PostgreSQL · Tailwind CSS v4 ·
 shadcn/ui (Radix) · Monaco Editor · next-themes · Sucrase · JSZip · Lucide icons
 
 ## License
