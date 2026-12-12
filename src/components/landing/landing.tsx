@@ -15,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 
+import { GithubButton } from "@/components/github-button";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -104,6 +105,7 @@ export function Landing() {
             </a>
           </nav>
           <div className="flex items-center gap-1.5">
+            <GithubButton variant="ghost" compactOnMobile />
             <ThemeToggle />
             <Button asChild size="sm" className="ml-1">
               <Link href="/dashboard">
@@ -389,25 +391,7 @@ export function Landing() {
                 <p>npm install</p>
                 <p>npm run dev</p>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {REPO_URL ? (
-                    <Button asChild size="sm" variant="outline">
-                      <a
-                        href={REPO_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <GitBranch />
-                        View on GitHub
-                      </a>
-                    </Button>
-                  ) : (
-                    <Button asChild size="sm" variant="outline">
-                      <Link href="/dashboard">
-                        <LayoutDashboard />
-                        Try it out
-                      </Link>
-                    </Button>
-                  )}
+                  <GithubButton label="View on GitHub" />
                 </div>
               </div>
             </div>
@@ -430,6 +414,14 @@ export function Landing() {
             </a>
             <a href="#open-source" className="transition-colors hover:text-foreground">
               License
+            </a>
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:text-foreground"
+            >
+              GitHub
             </a>
           </nav>
         </div>

@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowLeft, FolderCode, FolderPlus, Plus, Search, X } from "lucide-react";
 
+import { GithubButton } from "@/components/github-button";
 import { Logo } from "@/components/logo";
 import { NewProjectDialog } from "@/components/dashboard/new-project-dialog";
 import { ProjectCard } from "@/components/dashboard/project-card";
@@ -68,6 +69,7 @@ export function Dashboard() {
                 Home
               </Link>
             </Button>
+            <GithubButton variant="outline" compactOnMobile />
             <ThemeToggle />
             <Button
               size="sm"
