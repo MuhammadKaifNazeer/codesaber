@@ -138,4 +138,4 @@ shadcn/ui (Radix) · Monaco Editor · next-themes · Sucrase · JSZip · Lucide 
 
 ## License
 
-[MIT](LICENSE) © CodeSaber contributors
+[MIT](LICENSE) © Muhammad Kaif Nazeer

@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   description:
     "CodeSaber is an open source, zero-setup, VS Code-style browser IDE and social developer platform for building, previewing, forking, and sharing multi-file web projects.",
   applicationName: "CodeSaber",
-  authors: [{ name: "CodeSaber contributors" }],
+  authors: [{ name: "Muhammad Kaif Nazeer" }],
   keywords: [
     "code editor",
     "online IDE",
