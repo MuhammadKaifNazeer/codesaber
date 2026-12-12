@@ -13,9 +13,11 @@ import {
   FileDown,
   Globe2,
   Loader2,
+  PanelRightClose,
   Play,
   Settings2,
   Square,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -28,6 +30,8 @@ import { EditorSettingsDialog } from "@/components/editor/editor-settings-dialog
 import {
   EditorTabs,
   PREVIEW_TAB_ID,
+  TAB_DRAG_MIME,
+  type PaneId,
 } from "@/components/editor/editor-tabs";
 import { FileExplorer } from "@/components/editor/file-explorer";
 import { FileIcon } from "@/components/editor/file-icon";
@@ -48,11 +52,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useEditorSettings } from "@/hooks/use-editor-settings";
+import { useEditorSettings, type EditorSettings } from "@/hooks/use-editor-settings";
 import { useProjects } from "@/hooks/use-projects";
 import { downloadFile, downloadProjectZip, slugify } from "@/lib/download";
 import { buildPreviewHtml } from "@/lib/preview";
 import { cn } from "@/lib/utils";
+import type { Project, ProjectFile } from "@/lib/types";
 
 export function Workspace({ projectId }: { projectId: string }) {
   const { projects, loaded, updateFileContent, saveNow } = useProjects();
@@ -77,6 +82,14 @@ export function Workspace({ projectId }: { projectId: string }) {
     position: CursorPosition;
   } | null>(null);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [splitView, setSplitView] = React.useState<{
+    projectId: string;
+    tabId: string | null;
+    focused: PaneId;
+  } | null>(null);
+  const [splitRatio, setSplitRatio] = React.useState(50);
+  const [dropActive, setDropActive] = React.useState(false);
+  const splitContainerRef = React.useRef<HTMLDivElement | null>(null);
 
   const entryFile = React.useMemo(() => {
     if (!project) return null;
@@ -103,7 +116,9 @@ export function Workspace({ projectId }: { projectId: string }) {
     tabState && tabState.projectId === projectId ? tabState : null;
   const openTabs = (storedTabs?.open ?? (defaultEntryId ? [defaultEntryId] : []))
     .filter((id) => id === PREVIEW_TAB_ID || fileIds.has(id));
-  const storedActive = storedTabs?.active ?? defaultEntryId;
+  // `null` is meaningful here (all tabs closed); only fall back to the
+  // project entry file when no tab state has been recorded yet.
+  const storedActive = storedTabs ? storedTabs.active : defaultEntryId;
   const activeTabId =
     storedActive && (storedActive === PREVIEW_TAB_ID || fileIds.has(storedActive))
       ? storedActive
@@ -114,24 +129,52 @@ export function Workspace({ projectId }: { projectId: string }) {
       ? (project.files.find((file) => file.id === activeTabId) ?? null)
       : null;
 
-  const previewActive = activeTabId === PREVIEW_TAB_ID;
+  const storedSplit =
+    splitView && splitView.projectId === projectId ? splitView : null;
+  const splitTabId =
+    storedSplit?.tabId &&
+    openTabs.includes(storedSplit.tabId) &&
+    (storedSplit.tabId === PREVIEW_TAB_ID || fileIds.has(storedSplit.tabId))
+      ? storedSplit.tabId
+      : null;
+  const splitOpen = Boolean(splitTabId);
+  const focusedPane: PaneId =
+    splitTabId && storedSplit?.focused === "split" ? "split" : "main";
+
+  const splitFile =
+    project && splitTabId && splitTabId !== PREVIEW_TAB_ID
+      ? (project.files.find((file) => file.id === splitTabId) ?? null)
+      : null;
+
+  const focusedTabId = focusedPane === "split" ? splitTabId : activeTabId;
+  const focusedFile = focusedPane === "split" ? splitFile : activeFile;
+
+  const previewActive = focusedTabId === PREVIEW_TAB_ID;
   const previewRequested = openTabs.includes(PREVIEW_TAB_ID);
 
   const cursor =
-    cursorState && activeFile && cursorState.fileId === activeFile.id
+    cursorState && focusedFile && cursorState.fileId === focusedFile.id
       ? cursorState.position
       : null;
 
   const handleCursorChange = React.useCallback(
-    (position: CursorPosition) => {
-      if (activeFile) setCursorState({ fileId: activeFile.id, position });
+    (pane: PaneId, position: CursorPosition) => {
+      const file = pane === "split" ? splitFile : activeFile;
+      if (file) setCursorState({ fileId: file.id, position });
     },
-    [activeFile],
+    [activeFile, splitFile],
   );
 
   const setTabs = React.useCallback(
     (open: string[], active: string | null) => {
       setTabState({ projectId, open, active });
+    },
+    [projectId],
+  );
+
+  const setSplit = React.useCallback(
+    (tabId: string | null, focused: PaneId = "main") => {
+      setSplitView({ projectId, tabId, focused });
     },
     [projectId],
   );
@@ -168,18 +211,32 @@ export function Workspace({ projectId }: { projectId: string }) {
     }
 
     setLiveServer(true);
-    setTabs(
-      openTabs.includes(PREVIEW_TAB_ID)
-        ? openTabs
-        : [...openTabs, PREVIEW_TAB_ID],
-      PREVIEW_TAB_ID,
-    );
+    const nextOpen = openTabs.includes(PREVIEW_TAB_ID)
+      ? openTabs
+      : [...openTabs, PREVIEW_TAB_ID];
+
+    if (splitTabId === PREVIEW_TAB_ID) {
+      setTabs(nextOpen, activeTabId);
+      setSplit(PREVIEW_TAB_ID, "split");
+    } else {
+      setTabs(nextOpen, PREVIEW_TAB_ID);
+      if (splitTabId) setSplit(splitTabId, "main");
+    }
+
     setPreviewHtml(buildPreviewHtml(project));
     setPreviewNonce((value) => value + 1);
     toast.success("Live server running", {
       description: "Your preview updates as you type.",
     });
-  }, [project, liveServer, openTabs, setTabs]);
+  }, [
+    project,
+    liveServer,
+    openTabs,
+    activeTabId,
+    splitTabId,
+    setTabs,
+    setSplit,
+  ]);
 
   const handleOpenExternal = React.useCallback(() => {
     if (!project) return;
@@ -199,21 +256,58 @@ export function Workspace({ projectId }: { projectId: string }) {
   }, [project, saveNow]);
 
   const handleExportActive = React.useCallback(() => {
-    if (!activeFile) {
+    if (!focusedFile) {
       toast.error("Open a file to download it");
       return;
     }
     saveNow();
-    downloadFile(activeFile);
-    toast.success("Download started", { description: activeFile.name });
-  }, [activeFile, saveNow]);
+    downloadFile(focusedFile);
+    toast.success("Download started", { description: focusedFile.name });
+  }, [focusedFile, saveNow]);
+
+  const activateTab = React.useCallback(
+    (tabId: string) => {
+      const nextOpen = openTabs.includes(tabId)
+        ? openTabs
+        : [...openTabs, tabId];
+
+      if (!splitTabId) {
+        setTabs(nextOpen, tabId);
+        return;
+      }
+
+      if (focusedPane === "split") {
+        // Selecting the tab that lives in the other pane swaps the two panes.
+        if (tabId === activeTabId) {
+          setTabs(nextOpen, splitTabId);
+          setSplit(tabId, "split");
+        } else {
+          setTabs(nextOpen, activeTabId);
+          setSplit(tabId, "split");
+        }
+      } else {
+        if (tabId === splitTabId) {
+          setTabs(nextOpen, splitTabId);
+          setSplit(activeTabId, "main");
+        } else {
+          setTabs(nextOpen, tabId);
+          setSplit(splitTabId, "main");
+        }
+      }
+    },
+    [
+      openTabs,
+      splitTabId,
+      focusedPane,
+      activeTabId,
+      setTabs,
+      setSplit,
+    ],
+  );
 
   const handleOpenFile = React.useCallback(
     (fileId: string) => {
-      setTabs(
-        openTabs.includes(fileId) ? openTabs : [...openTabs, fileId],
-        fileId,
-      );
+      activateTab(fileId);
       if (
         typeof window !== "undefined" &&
         window.matchMedia("(max-width: 767px)").matches
@@ -221,14 +315,14 @@ export function Workspace({ projectId }: { projectId: string }) {
         setSidebarOpen(false);
       }
     },
-    [openTabs, setTabs],
+    [activateTab],
   );
 
   const handleSelectTab = React.useCallback(
     (tabId: string) => {
-      setTabs(openTabs, tabId);
+      activateTab(tabId);
     },
-    [openTabs, setTabs],
+    [activateTab],
   );
 
   const handleCloseTab = React.useCallback(
@@ -236,20 +330,167 @@ export function Workspace({ projectId }: { projectId: string }) {
       const index = openTabs.indexOf(tabId);
       if (index === -1) return;
       const next = openTabs.filter((id) => id !== tabId);
-      const nextActive =
-        activeTabId === tabId
-          ? (next[Math.max(0, index - 1)] ?? next[0] ?? null)
-          : activeTabId;
-      setTabs(next, nextActive);
+
+      if (tabId === splitTabId) {
+        setSplit(null, "main");
+        setTabs(next, activeTabId);
+      } else if (tabId === activeTabId) {
+        const remaining = next.filter((id) => id !== splitTabId);
+        const nextActive =
+          remaining[Math.max(0, index - 1)] ?? remaining[0] ?? null;
+
+        if (nextActive) {
+          setTabs(next, nextActive);
+          if (splitTabId) setSplit(splitTabId, "split");
+        } else if (splitTabId) {
+          // The split pane becomes the main pane when its neighbour closes.
+          setTabs(next, splitTabId);
+          setSplit(null, "main");
+        } else {
+          setTabs(next, null);
+        }
+      } else {
+        setTabs(next, activeTabId);
+      }
+
       if (tabId === PREVIEW_TAB_ID) setLiveServer(false);
     },
-    [openTabs, activeTabId, setTabs],
+    [
+      openTabs,
+      activeTabId,
+      splitTabId,
+      setTabs,
+      setSplit,
+    ],
   );
 
   const handleCloseAll = React.useCallback(() => {
     setTabs([], null);
+    setSplit(null, "main");
     setLiveServer(false);
-  }, [setTabs]);
+  }, [setTabs, setSplit]);
+
+  const handleSplitTab = React.useCallback(
+    (tabId: string) => {
+      if (!project) return;
+
+      // Splitting the tab that is already on the left is not useful on its
+      // own, so pair it with another open tab or the live preview.
+      let target = tabId;
+      if (tabId === activeTabId) {
+        const companion =
+          openTabs.find((id) => id !== tabId) ??
+          (tabId === PREVIEW_TAB_ID ? project.files[0]?.id : PREVIEW_TAB_ID);
+        if (!companion) {
+          toast.message("Open another tab to split the view");
+          return;
+        }
+        target = companion;
+      }
+
+      if (splitTabId === target) {
+        setSplit(target, "split");
+        return;
+      }
+
+      const nextOpen = openTabs.includes(target)
+        ? openTabs
+        : [...openTabs, target];
+      if (!openTabs.includes(target)) {
+        setTabs(nextOpen, activeTabId);
+      }
+
+      if (target === PREVIEW_TAB_ID) {
+        setLiveServer(true);
+        setPreviewHtml(buildPreviewHtml(project));
+        setPreviewNonce((value) => value + 1);
+      }
+
+      setSplit(target, "split");
+    },
+    [
+      project,
+      activeTabId,
+      openTabs,
+      splitTabId,
+      setTabs,
+      setSplit,
+    ],
+  );
+
+  const handleSplitActive = React.useCallback(() => {
+    if (activeTabId) handleSplitTab(activeTabId);
+  }, [activeTabId, handleSplitTab]);
+
+  const handleCloseSplit = React.useCallback(() => {
+    setSplit(null, "main");
+  }, [setSplit]);
+
+  const handleFocusPane = React.useCallback(
+    (pane: PaneId) => {
+      if (pane === "split" && !splitTabId) return;
+      setSplit(splitTabId, pane);
+    },
+    [splitTabId, setSplit],
+  );
+
+  const handleSplitResizeStart = React.useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      const container = splitContainerRef.current;
+      if (!container) return;
+
+      const rect = container.getBoundingClientRect();
+      document.body.style.userSelect = "none";
+      document.body.style.cursor = "col-resize";
+
+      const onMove = (moveEvent: PointerEvent) => {
+        const ratio = ((moveEvent.clientX - rect.left) / rect.width) * 100;
+        setSplitRatio(Math.min(75, Math.max(25, ratio)));
+      };
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        document.body.style.userSelect = "";
+        document.body.style.cursor = "";
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    },
+    [],
+  );
+
+  const handleDragOver = React.useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      if (!event.dataTransfer.types.includes(TAB_DRAG_MIME)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      setDropActive(true);
+    },
+    [],
+  );
+
+  const handleDragLeave = React.useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      const nextTarget = event.relatedTarget;
+      if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) {
+        return;
+      }
+      setDropActive(false);
+    },
+    [],
+  );
+
+  const handleDrop = React.useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      setDropActive(false);
+      const tabId = event.dataTransfer.getData(TAB_DRAG_MIME);
+      if (tabId) handleSplitTab(tabId);
+    },
+    [handleSplitTab],
+  );
 
   const handleOpenEntry = React.useCallback(() => {
     if (entryFile) handleOpenFile(entryFile.id);
@@ -267,11 +508,14 @@ export function Workspace({ projectId }: { projectId: string }) {
       } else if (key === "b") {
         event.preventDefault();
         setSidebarOpen((value) => !value);
+      } else if (key === "\\") {
+        event.preventDefault();
+        handleSplitActive();
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [handleSave]);
+  }, [handleSave, handleSplitActive]);
 
   if (!loaded) {
     return (
@@ -342,11 +586,11 @@ export function Workspace({ projectId }: { projectId: string }) {
                 <Globe2 className="size-3.5 shrink-0" />
                 Live Preview
               </>
-            ) : activeFile ? (
+            ) : focusedFile ? (
               <>
-                <FileIcon language={activeFile.language} />
+                <FileIcon language={focusedFile.language} />
                 <span className="max-w-[160px] truncate">
-                  {activeFile.name}
+                  {focusedFile.name}
                 </span>
               </>
             ) : (
@@ -414,10 +658,12 @@ export function Workspace({ projectId }: { projectId: string }) {
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={handleExportActive}
-                disabled={!activeFile}
+                disabled={!focusedFile}
               >
                 <FileDown />
-                {activeFile ? `Download ${activeFile.name}` : "Download file"}
+                {focusedFile
+                  ? `Download ${focusedFile.name}`
+                  : "Download file"}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -454,7 +700,7 @@ export function Workspace({ projectId }: { projectId: string }) {
         {sidebarOpen ? (
           <FileExplorer
             project={project}
-            activeFileId={activeFile?.id ?? null}
+            activeFileId={focusedFile?.id ?? null}
             onOpenFile={handleOpenFile}
             onExportZip={handleExportZip}
             onCollapse={() => setSidebarOpen(false)}
@@ -468,71 +714,118 @@ export function Workspace({ projectId }: { projectId: string }) {
             openFileIds={openTabs.filter((id) => id !== PREVIEW_TAB_ID)}
             previewOpen={previewRequested}
             activeTabId={activeTabId}
+            splitTabId={splitTabId}
+            focusedPane={focusedPane}
             live={liveServer}
             onSelect={handleSelectTab}
             onClose={handleCloseTab}
             onCloseAll={handleCloseAll}
+            onSplit={handleSplitTab}
+            onCloseSplit={handleCloseSplit}
           />
 
-          <div className="min-h-0 flex-1">
-            {previewActive ? (
-              <LivePreview
-                html={previewHtml}
-                live={liveServer}
-                nonce={previewNonce}
-                projectId={project.id}
-                projectName={project.name}
-                onRefresh={handleRefreshPreview}
-                onToggleLive={handleGoLive}
-                onOpenExternal={handleOpenExternal}
-              />
-            ) : activeFile ? (
-              <CodeEditor
-                file={activeFile}
-                fontSize={settings.fontSize}
-                wordWrap={settings.wordWrap}
-                minimap={settings.minimap}
-                tabSize={settings.tabSize}
-                onChange={(value) =>
-                  updateFileContent(project.id, activeFile.id, value)
+          <div
+            ref={splitContainerRef}
+            className="relative flex min-h-0 flex-1"
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+          >
+            <WorkspacePane
+              project={project}
+              file={activeFile}
+              isPreview={activeTabId === PREVIEW_TAB_ID}
+              header={splitOpen}
+              paneLabel="Left"
+              focused={focusedPane === "main"}
+              live={liveServer}
+              previewHtml={previewHtml}
+              previewNonce={previewNonce}
+              settings={settings}
+              entryFile={entryFile}
+              style={
+                splitOpen
+                  ? { flexGrow: splitRatio, flexBasis: 0 }
+                  : undefined
+              }
+              onFocus={() => handleFocusPane("main")}
+              onChange={(value) => {
+                if (activeFile) {
+                  updateFileContent(project.id, activeFile.id, value);
                 }
-                onCursorChange={handleCursorChange}
-                onSave={handleSave}
-              />
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-3 bg-editor px-6 text-center">
-                <div className="flex size-12 items-center justify-center rounded-xl border bg-chrome text-muted-foreground">
-                  <FileCode2 className="size-5" />
+              }}
+              onCursorChange={(position) =>
+                handleCursorChange("main", position)
+              }
+              onSave={handleSave}
+              onRefreshPreview={handleRefreshPreview}
+              onToggleLive={handleGoLive}
+              onOpenExternal={handleOpenExternal}
+              onOpenEntry={handleOpenEntry}
+              onGoLive={handleGoLive}
+            />
+
+            {splitOpen ? (
+              <>
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize split view"
+                  onPointerDown={handleSplitResizeStart}
+                  className="group relative z-10 -mx-px w-1 shrink-0 cursor-col-resize bg-editor-border transition-colors hover:bg-primary/60"
+                >
+                  <span className="absolute inset-y-0 -left-1 -right-1" />
                 </div>
-                <h2 className="text-sm font-semibold">No file open</h2>
-                <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
-                  Pick a file from the explorer, or start the live server to see
-                  your project in the preview.
-                </p>
-                <div className="mt-1 flex items-center gap-2">
-                  {entryFile ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleOpenEntry}
-                    >
-                      Open {entryFile.name}
-                    </Button>
-                  ) : null}
-                  <Button size="sm" onClick={handleGoLive}>
-                    <Play className="size-3 fill-current" />
-                    Go Live
-                  </Button>
+
+                <WorkspacePane
+                  project={project}
+                  file={splitFile}
+                  isPreview={splitTabId === PREVIEW_TAB_ID}
+                  header
+                  paneLabel="Right"
+                  focused={focusedPane === "split"}
+                  live={liveServer}
+                  previewHtml={previewHtml}
+                  previewNonce={previewNonce}
+                  settings={settings}
+                  entryFile={entryFile}
+                  style={{ flexGrow: 100 - splitRatio, flexBasis: 0 }}
+                  onFocus={() => handleFocusPane("split")}
+                  onChange={(value) => {
+                    if (splitFile) {
+                      updateFileContent(project.id, splitFile.id, value);
+                    }
+                  }}
+                  onCursorChange={(position) =>
+                    handleCursorChange("split", position)
+                  }
+                  onSave={handleSave}
+                  onRefreshPreview={handleRefreshPreview}
+                  onToggleLive={handleGoLive}
+                  onOpenExternal={handleOpenExternal}
+                  onOpenEntry={handleOpenEntry}
+                  onGoLive={handleGoLive}
+                  onCloseSplit={handleCloseSplit}
+                  paneKey="split"
+                />
+              </>
+            ) : null}
+
+            {dropActive ? (
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center border-2 border-dashed border-primary/60 bg-primary/5 backdrop-blur-[1px]">
+                <div className="flex items-center gap-2 rounded-lg border bg-background/90 px-3 py-2 text-xs font-medium shadow-lg">
+                  <PanelRightClose className="size-4 text-primary" />
+                  Drop to open this tab side by side
                 </div>
               </div>
-            )}
+            ) : null}
           </div>
         </main>
       </div>
 
       <StatusBar
         live={liveServer}
-        language={activeFile?.language ?? null}
+        language={focusedFile?.language ?? null}
         cursor={cursor}
         tabSize={settings.tabSize}
         previewActive={previewActive}
@@ -545,5 +838,164 @@ export function Workspace({ projectId }: { projectId: string }) {
         onUpdate={updateSettings}
       />
     </div>
+  );
+}
+
+interface WorkspacePaneProps {
+  project: Project;
+  file: ProjectFile | null;
+  isPreview: boolean;
+  header: boolean;
+  paneLabel: string;
+  focused: boolean;
+  live: boolean;
+  previewHtml: string;
+  previewNonce: number;
+  settings: EditorSettings;
+  entryFile: ProjectFile | null;
+  style?: React.CSSProperties;
+  paneKey?: string;
+  onFocus: () => void;
+  onChange: (value: string) => void;
+  onCursorChange: (position: CursorPosition) => void;
+  onSave: () => void;
+  onRefreshPreview: () => void;
+  onToggleLive: () => void;
+  onOpenExternal: () => void;
+  onOpenEntry: () => void;
+  onGoLive: () => void;
+  onCloseSplit?: () => void;
+}
+
+function WorkspacePane({
+  project,
+  file,
+  isPreview,
+  header,
+  paneLabel,
+  focused,
+  live,
+  previewHtml,
+  previewNonce,
+  settings,
+  entryFile,
+  style,
+  paneKey,
+  onFocus,
+  onChange,
+  onCursorChange,
+  onSave,
+  onRefreshPreview,
+  onToggleLive,
+  onOpenExternal,
+  onOpenEntry,
+  onGoLive,
+  onCloseSplit,
+}: WorkspacePaneProps) {
+  const label = isPreview ? "Live Preview" : (file?.name ?? "Empty pane");
+
+  return (
+    <section
+      style={style}
+      onPointerDownCapture={onFocus}
+      aria-label={`${paneLabel} pane: ${label}`}
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col bg-editor",
+        focused && header && "ring-1 ring-inset ring-primary/40",
+      )}
+    >
+      {header ? (
+        <div className="flex h-7 shrink-0 items-center gap-1.5 border-b border-editor-border bg-chrome px-2 text-[11px]">
+          <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
+            {paneLabel}
+          </span>
+          <span className="text-muted-foreground/30">/</span>
+          {isPreview ? (
+            <Globe2
+              className={cn(
+                "size-3.5 shrink-0",
+                live ? "text-emerald-500" : "text-muted-foreground",
+              )}
+            />
+          ) : file ? (
+            <FileIcon language={file.language} />
+          ) : null}
+          <span className="min-w-0 truncate font-medium">{label}</span>
+          {isPreview && !live ? (
+            <span className="rounded bg-red-500/10 px-1 text-[9px] font-medium text-red-500">
+              stopped
+            </span>
+          ) : null}
+          {focused ? (
+            <span className="ml-auto flex shrink-0 items-center gap-1 text-[9px] font-medium text-primary">
+              <span className="size-1 rounded-full bg-primary" />
+              focused
+            </span>
+          ) : (
+            <span className="ml-auto" />
+          )}
+          {onCloseSplit ? (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="-mr-1 text-muted-foreground hover:text-foreground"
+              onClick={onCloseSplit}
+              aria-label="Close split view"
+            >
+              <X className="size-3" />
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="min-h-0 flex-1">
+        {isPreview ? (
+          <LivePreview
+            html={previewHtml}
+            live={live}
+            nonce={previewNonce}
+            projectId={project.id}
+            projectName={project.name}
+            onRefresh={onRefreshPreview}
+            onToggleLive={onToggleLive}
+            onOpenExternal={onOpenExternal}
+          />
+        ) : file ? (
+          <CodeEditor
+            file={file}
+            paneKey={paneKey}
+            fontSize={settings.fontSize}
+            wordWrap={settings.wordWrap}
+            minimap={settings.minimap}
+            tabSize={settings.tabSize}
+            onChange={onChange}
+            onCursorChange={onCursorChange}
+            onSave={onSave}
+          />
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-3 bg-editor px-6 text-center">
+            <div className="flex size-12 items-center justify-center rounded-xl border bg-chrome text-muted-foreground">
+              <FileCode2 className="size-5" />
+            </div>
+            <h2 className="text-sm font-semibold">No file open</h2>
+            <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+              Pick a file from the explorer, drag a tab here, or start the live
+              server to see your project in the preview.
+            </p>
+            <div className="mt-1 flex items-center gap-2">
+              {entryFile ? (
+                <Button variant="outline" size="sm" onClick={onOpenEntry}>
+                  Open {entryFile.name}
+                </Button>
+              ) : null}
+              <Button size="sm" onClick={onGoLive}>
+                <Play className="size-3 fill-current" />
+                Go Live
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

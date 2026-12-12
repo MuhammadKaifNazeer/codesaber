@@ -17,6 +17,7 @@ export interface CursorPosition {
 
 interface CodeEditorProps {
   file: ProjectFile;
+  paneKey?: string;
   fontSize: number;
   wordWrap: boolean;
   minimap: boolean;
@@ -140,6 +141,7 @@ const beforeMount: BeforeMount = (monaco) => {
 
 export function CodeEditor({
   file,
+  paneKey,
   fontSize,
   wordWrap,
   minimap,
@@ -187,7 +189,7 @@ export function CodeEditor({
   return (
     <div className="h-full w-full">
       <Editor
-        path={file.id}
+        path={paneKey ? `${file.id}::${paneKey}` : file.id}
         language={LANGUAGE_META[file.language].monaco}
         value={file.content}
         theme={resolvedTheme === "light" ? "codeforge-light" : "codeforge-dark"}
