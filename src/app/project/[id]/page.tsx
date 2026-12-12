@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Workspace } from "@/components/editor/workspace";
 
 export const metadata: Metadata = {
-  title: "Editor — CodeForge",
+  title: "Editor — CodeSaber",
   description:
     "A VS Code-style editor for HTML, CSS, JavaScript and TypeScript with live preview.",
 };

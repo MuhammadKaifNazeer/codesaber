@@ -9,7 +9,8 @@ export interface EditorSettings {
   tabSize: number;
 }
 
-const STORAGE_KEY = "codeforge:editor-settings:v1";
+const STORAGE_KEY = "codesaber:editor-settings:v1";
+const LEGACY_STORAGE_KEY = "codeforge:editor-settings:v1";
 
 const DEFAULT_SETTINGS: EditorSettings = {
   fontSize: 14,
@@ -22,7 +23,9 @@ function readSettings(): EditorSettings {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<EditorSettings>;
     return { ...DEFAULT_SETTINGS, ...parsed };

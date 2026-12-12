@@ -53,7 +53,7 @@ export function Dashboard() {
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-5">
           <div className="flex items-center gap-3">
-            <Link href="/" aria-label="CodeForge home">
+            <Link href="/" aria-label="CodeSaber home">
               <Logo />
             </Link>
             <span className="hidden h-4 w-px bg-border sm:block" />
@@ -225,7 +225,7 @@ export function Dashboard() {
       <footer className="border-t">
         <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 px-5 py-6 text-xs text-muted-foreground sm:flex-row">
           <span>
-            CodeForge — built with Next.js, shadcn/ui and Monaco.
+            CodeSaber — built with Next.js, shadcn/ui and Monaco.
           </span>
           <span>Projects are stored locally in your browser.</span>
         </div>

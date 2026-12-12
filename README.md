@@ -1,4 +1,4 @@
-# CodeForge
+# CodeSaber
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)
 
@@ -44,8 +44,8 @@ Monaco, and TypeScript is compiled on the fly with Sucrase.
 ## Getting started
 
 ```bash
-git clone <your-repo-url> codeforge
-cd codeforge
+git clone <your-repo-url> codesaber
+cd codesaber
 npm install
 npm run dev
 ```
@@ -137,4 +137,4 @@ shadcn/ui (Radix) · Monaco Editor · next-themes · Sucrase · JSZip · Lucide 
 
 ## License
 
-[MIT](LICENSE) © CodeForge contributors
+[MIT](LICENSE) © CodeSaber contributors

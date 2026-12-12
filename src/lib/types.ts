@@ -108,7 +108,7 @@ export function getExtension(name: string): string {
   return parts.length > 1 ? parts.pop()! : "";
 }
 
-/** Strip a trailing extension when it is one CodeForge recognises. */
+/** Strip a trailing extension when it is one CodeSaber recognises. */
 export function stripKnownExtension(name: string): string {
   const trimmed = name.trim();
   const extension = getExtension(trimmed);

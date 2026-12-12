@@ -1,7 +1,8 @@
 import type { Project } from "@/lib/types";
 
-export const PROJECTS_STORAGE_KEY = "codeforge:projects:v1";
-const CHANNEL_NAME = "codeforge:events";
+export const PROJECTS_STORAGE_KEY = "codesaber:projects:v1";
+const LEGACY_PROJECTS_STORAGE_KEY = "codeforge:projects:v1";
+const CHANNEL_NAME = "codesaber:events";
 
 type ProjectEvent = { type: "project-updated"; projectId: string };
 
@@ -18,6 +19,26 @@ function getChannel(): BroadcastChannel | null {
 }
 
 const EMPTY_PROJECTS: Project[] = [];
+
+/**
+ * Reads the current projects payload, migrating the pre-rebrand
+ * `codeforge:` key on first load so existing user projects survive.
+ */
+function readProjectsRaw(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const current = window.localStorage.getItem(PROJECTS_STORAGE_KEY);
+    if (current !== null) return current;
+    const legacy = window.localStorage.getItem(LEGACY_PROJECTS_STORAGE_KEY);
+    if (legacy !== null) {
+      window.localStorage.setItem(PROJECTS_STORAGE_KEY, legacy);
+      return legacy;
+    }
+  } catch {
+    // Ignore unavailable storage.
+  }
+  return null;
+}
 
 function parseProjects(raw: string | null): Project[] {
   if (!raw) return EMPTY_PROJECTS;
@@ -49,13 +70,7 @@ function parseProjects(raw: string | null): Project[] {
 }
 
 export function loadProjects(): Project[] {
-  if (typeof window === "undefined") return EMPTY_PROJECTS;
-
-  try {
-    return parseProjects(window.localStorage.getItem(PROJECTS_STORAGE_KEY));
-  } catch {
-    return EMPTY_PROJECTS;
-  }
+  return parseProjects(readProjectsRaw());
 }
 
 export function persistProjects(projects: Project[]): void {
@@ -105,12 +120,7 @@ let snapshotProjects: Project[] = EMPTY_PROJECTS;
 export function getProjectsSnapshot(): Project[] {
   if (typeof window === "undefined") return EMPTY_PROJECTS;
 
-  let raw: string | null = null;
-  try {
-    raw = window.localStorage.getItem(PROJECTS_STORAGE_KEY);
-  } catch {
-    raw = null;
-  }
+  const raw = readProjectsRaw();
 
   if (raw === snapshotRaw) return snapshotProjects;
 
@@ -129,7 +139,12 @@ export function subscribeToProjectStore(onChange: () => void): () => void {
   const activeChannel = getChannel();
   const onMessage = () => onChange();
   const onStorage = (event: StorageEvent) => {
-    if (event.key === PROJECTS_STORAGE_KEY) onChange();
+    if (
+      event.key === PROJECTS_STORAGE_KEY ||
+      event.key === LEGACY_PROJECTS_STORAGE_KEY
+    ) {
+      onChange();
+    }
   };
 
   activeChannel?.addEventListener("message", onMessage);

@@ -89,7 +89,7 @@ export function Landing() {
     <div className="flex min-h-screen flex-col bg-background">
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-5">
-          <Link href="/" aria-label="CodeForge home">
+          <Link href="/" aria-label="CodeSaber home">
             <Logo />
           </Link>
           <nav className="hidden items-center gap-6 text-sm text-muted-foreground sm:flex">
@@ -188,7 +188,7 @@ export function Landing() {
                   <span className="size-2.5 rounded-full bg-[#febc2e]" />
                   <span className="size-2.5 rounded-full bg-[#28c840]" />
                   <span className="mx-auto flex items-center gap-1.5 font-mono text-[10px] text-white/35">
-                    codeforge / portfolio
+                    codesaber / portfolio
                   </span>
                 </div>
                 <div className="grid grid-cols-[1.15fr_0.85fr]">
@@ -314,7 +314,7 @@ export function Landing() {
                   Three steps. No install.
                 </h2>
                 <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                  CodeForge keeps the whole loop in one tab. Open it, start
+                  CodeSaber keeps the whole loop in one tab. Open it, start
                   typing, and take the files with you when you are done.
                 </p>
                 <Button asChild className="mt-6">
@@ -362,7 +362,7 @@ export function Landing() {
                   Fork it, self-host it, make it yours.
                 </h2>
                 <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-                  CodeForge is open source under the MIT license. Run it locally,
+                  CodeSaber is open source under the MIT license. Run it locally,
                   deploy your own copy, or contribute improvements — the whole
                   app is just Next.js, React and Monaco.
                 </p>
@@ -384,7 +384,7 @@ export function Landing() {
               <div className="rounded-xl border bg-muted/40 p-4 font-mono text-[12px] leading-relaxed text-muted-foreground">
                 <p className="text-foreground"># clone and run</p>
                 <p className="mt-2">git clone {REPO_URL ?? "<your-repo-url>"}</p>
-                <p>cd codeforge</p>
+                <p>cd codesaber</p>
                 <p>npm install</p>
                 <p>npm run dev</p>
                 <div className="mt-4 flex flex-wrap gap-2">

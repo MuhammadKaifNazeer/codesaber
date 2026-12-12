@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Dashboard } from "@/components/dashboard/dashboard";
 
 export const metadata: Metadata = {
-  title: "Dashboard — CodeForge",
+  title: "Dashboard — CodeSaber",
   description: "Create and manage your browser-based coding projects.",
 };
 

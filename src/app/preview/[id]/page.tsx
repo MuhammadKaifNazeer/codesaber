@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { FullPreview } from "@/components/preview/full-preview";
 
 export const metadata: Metadata = {
-  title: "Preview — CodeForge",
-  description: "A full-page live preview of a CodeForge project.",
+  title: "Preview — CodeSaber",
+  description: "A full-page live preview of a CodeSaber project.",
 };
 
 export const instant = false;

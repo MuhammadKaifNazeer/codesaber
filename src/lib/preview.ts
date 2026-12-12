@@ -21,10 +21,10 @@ function errorOverlayScript(): string {
   return `<script>(function(){
   function show(message) {
     try {
-      var existing = document.getElementById("__codeforge_runtime_error__");
+      var existing = document.getElementById("__codesaber_runtime_error__");
       if (!existing) {
         existing = document.createElement("div");
-        existing.id = "__codeforge_runtime_error__";
+        existing.id = "__codesaber_runtime_error__";
         existing.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483647;padding:12px 16px;border-radius:12px;border:1px solid rgba(239,68,68,.45);background:rgba(24,10,14,.96);color:#fecaca;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;box-shadow:0 16px 48px rgba(0,0,0,.45);white-space:pre-wrap;";
         document.documentElement.appendChild(existing);
       }
@@ -115,7 +115,7 @@ export function buildPreviewHtml(project: Project): string {
       used.add(file.id);
       html = html.replace(
         pattern,
-        `<style data-codeforge-file="${file.name}">\n${escapeClosingTag(file.content, "style")}\n</style>`,
+        `<style data-codesaber-file="${file.name}">\n${escapeClosingTag(file.content, "style")}\n</style>`,
       );
     }
   }
@@ -131,7 +131,7 @@ export function buildPreviewHtml(project: Project): string {
       used.add(file.id);
       html = html.replace(
         pattern,
-        `<script${isModule ? ' type="module"' : ""} data-codeforge-file="${file.name}">\n${escapeClosingTag(code, "script")}\n</script>`,
+        `<script${isModule ? ' type="module"' : ""} data-codesaber-file="${file.name}">\n${escapeClosingTag(code, "script")}\n</script>`,
       );
     }
   }
@@ -142,7 +142,7 @@ export function buildPreviewHtml(project: Project): string {
     .filter((file) => !used.has(file.id))
     .map(
       (file) =>
-        `<style data-codeforge-file="${file.name}">\n${escapeClosingTag(file.content, "style")}\n</style>`,
+        `<style data-codesaber-file="${file.name}">\n${escapeClosingTag(file.content, "style")}\n</style>`,
     )
     .join("\n");
 
@@ -157,7 +157,7 @@ export function buildPreviewHtml(project: Project): string {
     .map((file) => {
       const code = compileScript(file);
       const isModule = /(^|\n)\s*(import|export)\s/.test(code);
-      return `<script${isModule ? ' type="module"' : ""} data-codeforge-file="${file.name}">\n${escapeClosingTag(code, "script")}\n</script>`;
+      return `<script${isModule ? ' type="module"' : ""} data-codesaber-file="${file.name}">\n${escapeClosingTag(code, "script")}\n</script>`;
     })
     .join("\n");
 

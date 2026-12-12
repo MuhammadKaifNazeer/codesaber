@@ -1,10 +1,10 @@
 {
-  "name": "codeforge",
+  "name": "codesaber",
   "version": "0.1.0",
   "private": true,
   "description": "An open-source, browser-based IDE with Monaco, live preview, split tabs and ZIP export.",
   "license": "MIT",
-  "author": "CodeForge contributors",
+  "author": "CodeSaber contributors",
   "keywords": [
     "code-editor",
     "ide",

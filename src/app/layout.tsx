@@ -18,11 +18,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CodeForge — Code in the browser, see it live",
+  title: "CodeSaber — Code in the browser, see it live",
   description:
     "An open-source, browser-based IDE with Monaco, live preview, split tabs and ZIP export. No account, no backend.",
-  applicationName: "CodeForge",
-  authors: [{ name: "CodeForge contributors" }],
+  applicationName: "CodeSaber",
+  authors: [{ name: "CodeSaber contributors" }],
   keywords: [
     "code editor",
     "online IDE",

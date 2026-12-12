@@ -18,12 +18,12 @@ const blankHtml = `<!DOCTYPE html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hello, CodeForge</title>
+    <title>Hello, CodeSaber</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <main class="card">
-      <span class="badge">Live from CodeForge</span>
+      <span class="badge">Live from CodeSaber</span>
       <h1>Hello, world 👋</h1>
       <p>
         Edit <code>index.html</code>, <code>styles.css</code> or

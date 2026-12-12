@@ -190,7 +190,7 @@ export function Workspace({ projectId }: { projectId: string }) {
 
   const handleSave = React.useCallback(() => {
     saveNow();
-    toast.success("All changes saved", { id: "codeforge-save" });
+    toast.success("All changes saved", { id: "codesaber-save" });
   }, [saveNow]);
 
   const handleRefreshPreview = React.useCallback(() => {

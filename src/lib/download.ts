@@ -58,7 +58,7 @@ export async function downloadProjectZip(project: Project): Promise<void> {
     [
       `# ${project.name}`,
       "",
-      "Exported from CodeForge.",
+      "Exported from CodeSaber.",
       "",
       "## Files",
       ...project.files.map((file) => `- \`${file.name}\``),

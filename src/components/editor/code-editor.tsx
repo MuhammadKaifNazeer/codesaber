@@ -62,7 +62,7 @@ const DARK_RULES = [
 ];
 
 const beforeMount: BeforeMount = (monaco) => {
-  monaco.editor.defineTheme("codeforge-dark", {
+  monaco.editor.defineTheme("codesaber-dark", {
     base: "vs-dark",
     inherit: true,
     rules: DARK_RULES,
@@ -100,7 +100,7 @@ const beforeMount: BeforeMount = (monaco) => {
     },
   });
 
-  monaco.editor.defineTheme("codeforge-light", {
+  monaco.editor.defineTheme("codesaber-light", {
     base: "vs",
     inherit: true,
     rules: LIGHT_RULES,
@@ -192,7 +192,7 @@ export function CodeEditor({
         path={paneKey ? `${file.id}::${paneKey}` : file.id}
         language={LANGUAGE_META[file.language].monaco}
         value={file.content}
-        theme={resolvedTheme === "light" ? "codeforge-light" : "codeforge-dark"}
+        theme={resolvedTheme === "light" ? "codesaber-light" : "codesaber-dark"}
         beforeMount={beforeMount}
         onMount={handleMount}
         onChange={(value) => onChange(value ?? "")}

@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import type { ProjectFile } from "@/lib/types";
 
 export const PREVIEW_TAB_ID = "__preview__";
-export const TAB_DRAG_MIME = "application/x-codeforge-tab";
+export const TAB_DRAG_MIME = "application/x-codesaber-tab";
 
 export type PaneId = "main" | "split";
 
