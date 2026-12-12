@@ -1,14 +1,13 @@
 "use client";
 
 import * as React from "react";
-import Editor, {
-  type BeforeMount,
-  type OnMount,
-} from "@monaco-editor/react";
+import loader, { type Monaco } from "@monaco-editor/loader";
+import type { editor as MonacoEditor } from "monaco-editor";
 import { Loader2 } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { LANGUAGE_META, type ProjectFile } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export interface CursorPosition {
   line: number;
@@ -26,6 +25,9 @@ interface CodeEditorProps {
   onCursorChange: (position: CursorPosition) => void;
   onSave: () => void;
 }
+
+type StandaloneEditor = ReturnType<Monaco["editor"]["create"]>;
+type EditorViewState = ReturnType<StandaloneEditor["saveViewState"]>;
 
 const LIGHT_RULES = [
   { token: "comment", foreground: "8a8a94", fontStyle: "italic" },
@@ -61,7 +63,13 @@ const DARK_RULES = [
   { token: "identifier", foreground: "d4d4d8" },
 ];
 
-const beforeMount: BeforeMount = (monaco) => {
+const registeredMonacoInstances = new WeakSet<Monaco>();
+const viewStates = new Map<string, EditorViewState | null>();
+
+function ensureThemes(monaco: Monaco): void {
+  if (registeredMonacoInstances.has(monaco)) return;
+  registeredMonacoInstances.add(monaco);
+
   monaco.editor.defineTheme("codesaber-dark", {
     base: "vs-dark",
     inherit: true,
@@ -137,7 +145,75 @@ const beforeMount: BeforeMount = (monaco) => {
       "editor.findMatchHighlightBackground": "#0596691f",
     },
   });
-};
+}
+
+function getOrCreateModel(
+  monaco: Monaco,
+  content: string,
+  language: string,
+  path: string,
+) {
+  const uri = monaco.Uri.parse(path);
+  const existing = monaco.editor.getModel(uri);
+  if (existing && !existing.isDisposed()) {
+    if (existing.getValue() !== content) {
+      existing.setValue(content);
+    }
+    if (existing.getLanguageId() !== language) {
+      monaco.editor.setModelLanguage(existing, language);
+    }
+    return existing;
+  }
+  return monaco.editor.createModel(content, language, uri);
+}
+
+function buildEditorOptions(opts: {
+  fontSize: number;
+  wordWrap: boolean;
+  minimap: boolean;
+  tabSize: number;
+}) {
+  return {
+    automaticLayout: true,
+    fontFamily:
+      "'Geist Mono', 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    fontSize: opts.fontSize,
+    fontLigatures: true,
+    tabSize: opts.tabSize,
+    wordWrap: (opts.wordWrap ? "on" : "off") as "on" | "off",
+    minimap: {
+      enabled: opts.minimap,
+      renderCharacters: false,
+      maxColumn: 80,
+      showSlider: "mouseover" as const,
+    },
+    padding: { top: 16, bottom: 16 },
+    smoothScrolling: true,
+    cursorBlinking: "smooth" as const,
+    cursorSmoothCaretAnimation: "on" as const,
+    cursorWidth: 2,
+    renderLineHighlight: "all" as const,
+    renderWhitespace: "selection" as const,
+    bracketPairColorization: { enabled: true },
+    guides: { bracketPairs: "active" as const, indentation: true },
+    scrollBeyondLastLine: false,
+    scrollbar: {
+      verticalScrollbarSize: 10,
+      horizontalScrollbarSize: 10,
+      useShadows: false,
+    },
+    overviewRulerBorder: false,
+    hideCursorInOverviewRuler: true,
+    stickyScroll: { enabled: false },
+    contextmenu: true,
+    quickSuggestions: { other: true, comments: false, strings: false },
+    suggestOnTriggerCharacters: true,
+    tabCompletion: "on" as const,
+    linkedEditing: true,
+    formatOnPaste: true,
+    fixedOverflowWidgets: true,
+  };
+}
 
 export function CodeEditor({
   file,
@@ -151,97 +227,226 @@ export function CodeEditor({
   onSave,
 }: CodeEditorProps) {
   const { resolvedTheme } = useTheme();
-  const saveRef = React.useRef(onSave);
-  const cursorRef = React.useRef(onCursorChange);
+  const modelPath = paneKey ? `${file.id}::${paneKey}` : file.id;
+  const monacoLanguage = LANGUAGE_META[file.language].monaco;
+  const themeName =
+    resolvedTheme === "light" ? "codesaber-light" : "codesaber-dark";
+
+  const [ready, setReady] = React.useState(false);
+
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const monacoRef = React.useRef<Monaco | null>(null);
+  const editorRef = React.useRef<StandaloneEditor | null>(null);
+  const currentPathRef = React.useRef<string>(modelPath);
+  const suppressChangeRef = React.useRef(false);
+
+  const onChangeRef = React.useRef(onChange);
+  const onCursorChangeRef = React.useRef(onCursorChange);
+  const onSaveRef = React.useRef(onSave);
+  const latestPropsRef = React.useRef({
+    modelPath,
+    content: file.content,
+    monacoLanguage,
+    themeName,
+    fontSize,
+    wordWrap,
+    minimap,
+    tabSize,
+  });
 
   React.useEffect(() => {
-    saveRef.current = onSave;
-    cursorRef.current = onCursorChange;
-  }, [onSave, onCursorChange]);
+    onChangeRef.current = onChange;
+    onCursorChangeRef.current = onCursorChange;
+    onSaveRef.current = onSave;
+    latestPropsRef.current = {
+      modelPath,
+      content: file.content,
+      monacoLanguage,
+      themeName,
+      fontSize,
+      wordWrap,
+      minimap,
+      tabSize,
+    };
+  });
 
-  const handleMount: OnMount = React.useCallback(
-    (editor, monaco) => {
-      editor.addCommand(
-        monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS,
-        () => saveRef.current(),
-      );
+  // Create a fresh Monaco editor on mount (and when React <Activity> becomes
+  // visible again after navigating back to the project), and dispose cleanly
+  // on hide/unmount so we never touch a disposed InstantiationService.
+  React.useEffect(() => {
+    let cancelled = false;
+    let instance: StandaloneEditor | null = null;
+    const disposables: Array<{ dispose: () => void }> = [];
 
-      const position = editor.getPosition();
-      if (position) {
-        cursorRef.current({
-          line: position.lineNumber,
-          column: position.column,
+    const loaderPromise = loader.init();
+    loaderPromise
+      .then((monaco) => {
+        if (cancelled || !containerRef.current) return;
+        monacoRef.current = monaco;
+        ensureThemes(monaco);
+
+        const initial = latestPropsRef.current;
+        const model = getOrCreateModel(
+          monaco,
+          initial.content,
+          initial.monacoLanguage,
+          initial.modelPath,
+        );
+        currentPathRef.current = initial.modelPath;
+
+        instance = monaco.editor.create(containerRef.current, {
+          model,
+          ...buildEditorOptions(initial),
         });
-      }
+        editorRef.current = instance;
 
-      const disposable = editor.onDidChangeCursorPosition((event) => {
-        cursorRef.current({
-          line: event.position.lineNumber,
-          column: event.position.column,
-        });
+        const savedView = viewStates.get(initial.modelPath);
+        if (savedView) instance.restoreViewState(savedView);
+        monaco.editor.setTheme(initial.themeName);
+
+        instance.addCommand(
+          monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS,
+          () => onSaveRef.current(),
+        );
+
+        const pos = instance.getPosition();
+        if (pos) {
+          onCursorChangeRef.current({
+            line: pos.lineNumber,
+            column: pos.column,
+          });
+        }
+
+        const handleCursorChange = (
+          event: MonacoEditor.ICursorPositionChangedEvent,
+        ) => {
+          onCursorChangeRef.current({
+            line: event.position.lineNumber,
+            column: event.position.column,
+          });
+        };
+        disposables.push(instance.onDidChangeCursorPosition(handleCursorChange));
+
+        disposables.push(
+          instance.onDidChangeModelContent(() => {
+            if (suppressChangeRef.current || !instance) return;
+            onChangeRef.current(instance.getValue());
+          }),
+        );
+
+        setReady(true);
+      })
+      .catch((error: unknown) => {
+        if (
+          error &&
+          typeof error === "object" &&
+          (error as { type?: string }).type === "cancelation"
+        ) {
+          return;
+        }
+        console.error("Monaco initialization error:", error);
       });
 
-      editor.onDidDispose(() => disposable.dispose());
-    },
-    [],
-  );
+    return () => {
+      cancelled = true;
+      disposables.forEach((d) => d.dispose());
+      if (instance) {
+        if (currentPathRef.current) {
+          viewStates.set(currentPathRef.current, instance.saveViewState());
+        }
+        instance.dispose();
+      }
+      if (editorRef.current === instance) {
+        editorRef.current = null;
+      }
+      setReady(false);
+    };
+  }, []);
+
+  // Switch model when switching tabs.
+  React.useEffect(() => {
+    const editor = editorRef.current;
+    const monaco = monacoRef.current;
+    if (!editor || !monaco || !ready) return;
+
+    const prevPath = currentPathRef.current;
+    if (prevPath !== modelPath) {
+      viewStates.set(prevPath, editor.saveViewState());
+      const nextModel = getOrCreateModel(
+        monaco,
+        file.content,
+        monacoLanguage,
+        modelPath,
+      );
+      suppressChangeRef.current = true;
+      editor.setModel(nextModel);
+      suppressChangeRef.current = false;
+      currentPathRef.current = modelPath;
+
+      const savedView = viewStates.get(modelPath);
+      if (savedView) editor.restoreViewState(savedView);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only switch models when path or readiness changes
+  }, [modelPath, ready]);
+
+  // Keep external content updates in sync without disrupting cursor/undo.
+  React.useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || !ready) return;
+    const model = editor.getModel();
+    if (!model || model.isDisposed()) return;
+    if (editor.getValue() === file.content) return;
+
+    suppressChangeRef.current = true;
+    editor.executeEdits("", [
+      {
+        range: model.getFullModelRange(),
+        text: file.content,
+        forceMoveMarkers: true,
+      },
+    ]);
+    editor.pushUndoStop();
+    suppressChangeRef.current = false;
+  }, [file.content, ready]);
+
+  // Keep language mode updated on file rename.
+  React.useEffect(() => {
+    const editor = editorRef.current;
+    const monaco = monacoRef.current;
+    if (!editor || !monaco || !ready) return;
+    const model = editor.getModel();
+    if (model && !model.isDisposed() && model.getLanguageId() !== monacoLanguage) {
+      monaco.editor.setModelLanguage(model, monacoLanguage);
+    }
+  }, [monacoLanguage, ready]);
+
+  // Sync theme.
+  React.useEffect(() => {
+    const monaco = monacoRef.current;
+    if (!monaco || !ready) return;
+    monaco.editor.setTheme(themeName);
+  }, [themeName, ready]);
+
+  // Sync editor options.
+  React.useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || !ready) return;
+    editor.updateOptions(
+      buildEditorOptions({ fontSize, wordWrap, minimap, tabSize }),
+    );
+  }, [fontSize, wordWrap, minimap, tabSize, ready]);
 
   return (
-    <div className="h-full w-full">
-      <Editor
-        path={paneKey ? `${file.id}::${paneKey}` : file.id}
-        language={LANGUAGE_META[file.language].monaco}
-        value={file.content}
-        theme={resolvedTheme === "light" ? "codesaber-light" : "codesaber-dark"}
-        beforeMount={beforeMount}
-        onMount={handleMount}
-        onChange={(value) => onChange(value ?? "")}
-        loading={
-          <div className="flex h-full items-center justify-center gap-2 bg-editor text-xs text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" />
-            Loading editor…
-          </div>
-        }
-        options={{
-          automaticLayout: true,
-          fontFamily:
-            "'Geist Mono', 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-          fontSize,
-          fontLigatures: true,
-          tabSize,
-          wordWrap: wordWrap ? "on" : "off",
-          minimap: {
-            enabled: minimap,
-            renderCharacters: false,
-            maxColumn: 80,
-            showSlider: "mouseover",
-          },
-          padding: { top: 16, bottom: 16 },
-          smoothScrolling: true,
-          cursorBlinking: "smooth",
-          cursorSmoothCaretAnimation: "on",
-          cursorWidth: 2,
-          renderLineHighlight: "all",
-          renderWhitespace: "selection",
-          bracketPairColorization: { enabled: true },
-          guides: { bracketPairs: "active", indentation: true },
-          scrollBeyondLastLine: false,
-          scrollbar: {
-            verticalScrollbarSize: 10,
-            horizontalScrollbarSize: 10,
-            useShadows: false,
-          },
-          overviewRulerBorder: false,
-          hideCursorInOverviewRuler: true,
-          stickyScroll: { enabled: false },
-          contextmenu: true,
-          quickSuggestions: { other: true, comments: false, strings: false },
-          suggestOnTriggerCharacters: true,
-          tabCompletion: "on",
-          linkedEditing: true,
-          formatOnPaste: true,
-          fixedOverflowWidgets: true,
-        }}
+    <div className="relative h-full w-full">
+      {!ready ? (
+        <div className="absolute inset-0 flex items-center justify-center gap-2 bg-editor text-xs text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" />
+          Loading editor…
+        </div>
+      ) : null}
+      <div
+        ref={containerRef}
+        className={cn("h-full w-full", !ready && "invisible")}
       />
     </div>
   );
