@@ -15,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 
+import { UserNav } from "@/components/auth/user-nav";
 import { GithubButton } from "@/components/github-button";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -107,7 +108,8 @@ export function Landing() {
           <div className="flex items-center gap-1.5">
             <GithubButton variant="ghost" compactOnMobile />
             <ThemeToggle />
-            <Button asChild size="sm" className="ml-1">
+            <UserNav compact />
+            <Button asChild size="sm" className="ml-0.5">
               <Link href="/dashboard">
                 <LayoutDashboard />
                 Dashboard
