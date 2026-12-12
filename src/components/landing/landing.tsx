@@ -144,9 +144,9 @@ export function Landing() {
               </h1>
 
               <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-muted-foreground">
-                A VS Code-style workspace for HTML, CSS, JavaScript and
-                TypeScript. Open files, run the live server, split the preview
-                next to your code, and export the project in one click.
+                CodeSaber is an open source, zero-setup, VS Code-style browser
+                IDE and social developer platform for building, previewing,
+                forking, and sharing multi-file web projects.
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -359,19 +359,20 @@ export function Landing() {
                   Open source · MIT
                 </Badge>
                 <h2 className="mt-4 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
-                  Fork it, self-host it, make it yours.
+                  Open source, zero setup, built for the web.
                 </h2>
                 <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-                  CodeSaber is open source under the MIT license. Run it locally,
-                  deploy your own copy, or contribute improvements — the whole
-                  app is just Next.js, React and Monaco.
+                  CodeSaber is an open-source browser IDE and social developer
+                  platform under the MIT license — built with Next.js, React and
+                  Monaco for building, previewing, forking, and sharing
+                  multi-file web projects.
                 </p>
                 <ul className="mt-5 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
                   {[
-                    "No account or API keys",
-                    "Projects stay in your browser",
-                    "Single Next.js app",
-                    "MIT licensed",
+                    "Zero setup in your browser",
+                    "Multi-file live preview",
+                    "Built for forking & sharing",
+                    "MIT licensed open source",
                   ].map((item) => (
                     <li key={item} className="flex items-center gap-2">
                       <Check className="size-3.5 shrink-0 text-emerald-500" />
@@ -382,8 +383,8 @@ export function Landing() {
               </div>
 
               <div className="rounded-xl border bg-muted/40 p-4 font-mono text-[12px] leading-relaxed text-muted-foreground">
-                <p className="text-foreground"># clone and run</p>
-                <p className="mt-2">git clone {REPO_URL ?? "<your-repo-url>"}</p>
+                <p className="text-foreground"># contribute to codesaber</p>
+                <p className="mt-2 break-all">git clone {REPO_URL}.git</p>
                 <p>cd codesaber</p>
                 <p>npm install</p>
                 <p>npm run dev</p>

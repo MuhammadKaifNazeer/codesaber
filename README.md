@@ -2,10 +2,11 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)
 
-A browser-based code editor with a VS Code-style workspace. Write HTML, CSS,
-JavaScript and TypeScript, watch a live preview update as you type, split files
-and the preview side by side, and export your project as a ZIP — no account,
-backend or build step required.
+CodeSaber is an open source, zero-setup, VS Code-style browser IDE and social
+developer platform for building, previewing, forking, and sharing multi-file
+web projects. Write HTML, CSS, JavaScript and TypeScript, watch a live preview
+update as you type, split files and the preview side by side, and export your
+project as a ZIP — no setup or local install required.
 
 Everything runs in the browser: projects live in `localStorage`, the editor is
 Monaco, and TypeScript is compiled on the fly with Sucrase.
@@ -44,7 +45,7 @@ Monaco, and TypeScript is compiled on the fly with Sucrase.
 ## Getting started
 
 ```bash
-git clone <your-repo-url> codesaber
+git clone https://github.com/MuhammadKaifNazeer/codesaber.git
 cd codesaber
 npm install
 npm run dev
@@ -63,7 +64,7 @@ npm start      # serve the production build
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `NEXT_PUBLIC_REPO_URL` | No | Public repository URL. When set, the landing page shows **View on GitHub** links. Without it, the app shows a **Try it out** button instead. |
+| `NEXT_PUBLIC_REPO_URL` | No | Overrides the public repository URL used for GitHub links (defaults to `https://github.com/MuhammadKaifNazeer/codesaber`). |
 
 Copy `.env.example` to `.env.local` to set it.
 

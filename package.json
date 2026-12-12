@@ -2,7 +2,12 @@
   "name": "codesaber",
   "version": "0.1.0",
   "private": true,
-  "description": "An open-source, browser-based IDE with Monaco, live preview, split tabs and ZIP export.",
+  "description": "CodeSaber is an open source, zero-setup, VS Code-style browser IDE and social developer platform for building, previewing, forking, and sharing multi-file web projects.",
+  "homepage": "https://github.com/MuhammadKaifNazeer/codesaber",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MuhammadKaifNazeer/codesaber.git"
+  },
   "license": "MIT",
   "author": "CodeSaber contributors",
   "keywords": [
