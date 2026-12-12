@@ -18,9 +18,19 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CodeForge — Online code editor",
+  title: "CodeForge — Code in the browser, see it live",
   description:
-    "Write HTML, CSS and JavaScript in a VS Code-style workspace. Preview live, export instantly.",
+    "An open-source, browser-based IDE with Monaco, live preview, split tabs and ZIP export. No account, no backend.",
+  applicationName: "CodeForge",
+  authors: [{ name: "CodeForge contributors" }],
+  keywords: [
+    "code editor",
+    "online IDE",
+    "Monaco",
+    "live preview",
+    "Next.js",
+    "open source",
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

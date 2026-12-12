@@ -1,24 +1,35 @@
 # CodeForge
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)
+
 A browser-based code editor with a VS Code-style workspace. Write HTML, CSS,
-JavaScript and TypeScript, watch a live preview update as you type, and export
-your project as a ZIP — no account, backend or build step required.
+JavaScript and TypeScript, watch a live preview update as you type, split files
+and the preview side by side, and export your project as a ZIP — no account,
+backend or build step required.
 
 Everything runs in the browser: projects live in `localStorage`, the editor is
 Monaco, and TypeScript is compiled on the fly with Sucrase.
 
 ## Features
 
-- **Dashboard** — create projects from starter templates, search, rename,
-  duplicate, delete and export from a single place.
-- **VS Code-style editor** — activity bar, file explorer, tab bar with close
-  buttons, status bar, Explorer/settings shortcuts and a command palette-free
-  but familiar layout.
-- **Monaco editing** — custom dark and light themes, syntax highlighting for
-  HTML, CSS, JS/TS, JSON, Markdown and SVG, minimap, word wrap and font size
-  preferences.
+- **Landing page + dashboard** — a marketing page at `/` introduces the app,
+  while `/dashboard` is a focused projects view with starter templates, search,
+  rename, duplicate, delete and export.
+- **VS Code-style workspace** — activity bar, resizable file explorer, tab bar,
+  status bar, Explorer/settings shortcuts and a familiar layout.
+- **Split view** — open two tabs side by side (two files, or a file and the live
+  preview). Use a tab's `⋯` menu → **Open to the side**, drag a tab into the
+  editor, or press <kbd>Ctrl/Cmd</kbd> + <kbd>\</kbd>. The divider is resizable,
+  the focused pane is highlighted, and each pane keeps its own tab.
+- **New file dialog** — required name and file type fields with a live final
+  filename preview. Supported types: HTML, CSS, JavaScript, TypeScript, JSON,
+  Markdown, SVG and plain text, each with starter content.
+- **Monaco editing** — custom emerald dark and light themes, syntax
+  highlighting for HTML, CSS, JS/TS, JSON, Markdown and SVG, minimap, word wrap
+  and font size preferences.
 - **Live server** — opens a preview tab that rebuilds as you type, with desktop,
-  tablet and phone viewports.
+  tablet and phone viewports. A red **Server stopped** badge appears beside the
+  URL bar whenever the server is off.
 - **Standalone preview** — open the preview in its own tab; edits in the editor
   are pushed across tabs via `BroadcastChannel` and `storage` events.
 - **TypeScript in the browser** — `.ts` files referenced from HTML are
@@ -33,17 +44,36 @@ Monaco, and TypeScript is compiled on the fly with Sucrase.
 ## Getting started
 
 ```bash
+git clone <your-repo-url> codeforge
+cd codeforge
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000) for the landing page and
+[`/dashboard`](http://localhost:3000/dashboard) for your projects.
 
 ```bash
 npm run lint   # ESLint (includes React Compiler rules)
 npm run build  # production build + type check
 npm start      # serve the production build
 ```
+
+### Configuration
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `NEXT_PUBLIC_REPO_URL` | No | Public repository URL. When set, the landing page shows **View on GitHub** links. Without it, the app shows a **Try it out** button instead. |
+
+Copy `.env.example` to `.env.local` to set it.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| <kbd>Ctrl/Cmd</kbd> + <kbd>S</kbd> | Save (persist immediately) |
+| <kbd>Ctrl/Cmd</kbd> + <kbd>B</kbd> | Toggle the explorer sidebar |
+| <kbd>Ctrl/Cmd</kbd> + <kbd>\</kbd> | Split the active tab / close split view |
 
 ## How it works
 
@@ -54,11 +84,13 @@ npm start      # serve the production build
 | Preview | `src/lib/preview.ts` — inlines stylesheets, compiles TypeScript, injects scripts and an error overlay |
 | Cross-tab sync | `src/lib/storage.ts` — `BroadcastChannel` plus a `useSyncExternalStore` adapter |
 | Editor | `@monaco-editor/react`, loaded from CDN, with custom themes in `src/components/editor/code-editor.tsx` |
+| Split view | `src/components/editor/workspace.tsx` — pane state, focused pane, drag-and-drop and divider resizing |
 | Export | `src/lib/download.ts` — JSZip for full projects, blob downloads for single files |
 
 ### Routes
 
-- `/` — project dashboard
+- `/` — landing page
+- `/dashboard` — project dashboard (`/dashboard?new=1` opens the New Project dialog)
 - `/project/[id]` — the workspace
 - `/preview/[id]` — full-page live preview
 
@@ -68,6 +100,7 @@ npm start      # serve the production build
 src/
 ├── app/                  # routes, layout, global theme tokens
 ├── components/
+│   ├── landing/          # marketing landing page
 │   ├── dashboard/        # dashboard, project cards, new-project dialog
 │   ├── editor/           # workspace, explorer, tabs, Monaco, preview, settings
 │   ├── preview/          # standalone preview route UI
@@ -75,6 +108,17 @@ src/
 ├── hooks/                # projects store, editor settings
 └── lib/                  # types, templates, preview compiler, storage, downloads
 ```
+
+## Contributing
+
+Contributions are welcome — bug reports, feature ideas and pull requests.
+
+1. Fork the repository and create a branch: `git checkout -b feat/my-change`.
+2. Make your change and keep `npm run lint` and `npx tsc --noEmit` clean.
+3. Describe what changed and why in the pull request.
+
+Please keep the existing structure and naming conventions, and avoid committing
+generated files (`.next/`, `node_modules/`, build output).
 
 ## Notes and limitations
 
@@ -90,3 +134,7 @@ src/
 
 Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS v4 ·
 shadcn/ui (Radix) · Monaco Editor · next-themes · Sucrase · JSZip · Lucide icons
+
+## License
+
+[MIT](LICENSE) © CodeForge contributors

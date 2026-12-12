@@ -2,6 +2,17 @@
   "name": "codeforge",
   "version": "0.1.0",
   "private": true,
+  "description": "An open-source, browser-based IDE with Monaco, live preview, split tabs and ZIP export.",
+  "license": "MIT",
+  "author": "CodeForge contributors",
+  "keywords": [
+    "code-editor",
+    "ide",
+    "monaco",
+    "nextjs",
+    "live-preview",
+    "browser"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
