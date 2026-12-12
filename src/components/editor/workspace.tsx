@@ -56,7 +56,9 @@ import { useEditorSettings, type EditorSettings } from "@/hooks/use-editor-setti
 import { useProjects } from "@/hooks/use-projects";
 import { downloadFile, downloadProjectZip, slugify } from "@/lib/download";
 import { buildPreviewHtml } from "@/lib/preview";
+import { loadProjects } from "@/lib/storage";
 import { cn } from "@/lib/utils";
+import { loadWorkspace, saveWorkspace, type StoredWorkspace } from "@/lib/workspace-state";
 import type { Project, ProjectFile } from "@/lib/types";
 
 export function Workspace({ projectId }: { projectId: string }) {
@@ -64,18 +66,43 @@ export function Workspace({ projectId }: { projectId: string }) {
   const project = projects.find((entry) => entry.id === projectId);
   const { settings, update: updateSettings } = useEditorSettings();
 
+  // Restore the workspace once, before first paint on the client. The
+  // `loaded` gate below renders a deterministic loader during hydration, so
+  // reading localStorage here does not cause a hydration mismatch.
+  const [restoredWorkspace] = React.useState(() => loadWorkspace(projectId));
+
   const [tabState, setTabState] = React.useState<{
     projectId: string;
     open: string[];
     active: string | null;
-  } | null>(null);
+  } | null>(() =>
+    restoredWorkspace
+      ? {
+          projectId,
+          open: restoredWorkspace.open,
+          active: restoredWorkspace.active,
+        }
+      : null,
+  );
   const [sidebarOpen, setSidebarOpen] = React.useState(
     () =>
       typeof window === "undefined" ||
       !window.matchMedia("(max-width: 767px)").matches,
   );
-  const [liveServer, setLiveServer] = React.useState(false);
-  const [previewHtml, setPreviewHtml] = React.useState("");
+  const [liveServer, setLiveServer] = React.useState(() =>
+    Boolean(
+      restoredWorkspace?.live &&
+        restoredWorkspace.open.includes(PREVIEW_TAB_ID),
+    ),
+  );
+  const [previewHtml, setPreviewHtml] = React.useState(() => {
+    if (typeof window === "undefined") return "";
+    if (!restoredWorkspace?.open.includes(PREVIEW_TAB_ID)) return "";
+    const storedProject = loadProjects().find(
+      (entry) => entry.id === projectId,
+    );
+    return storedProject ? buildPreviewHtml(storedProject) : "";
+  });
   const [previewNonce, setPreviewNonce] = React.useState(0);
   const [cursorState, setCursorState] = React.useState<{
     fileId: string;
@@ -86,8 +113,18 @@ export function Workspace({ projectId }: { projectId: string }) {
     projectId: string;
     tabId: string | null;
     focused: PaneId;
-  } | null>(null);
-  const [splitRatio, setSplitRatio] = React.useState(50);
+  } | null>(() =>
+    restoredWorkspace?.splitTabId
+      ? {
+          projectId,
+          tabId: restoredWorkspace.splitTabId,
+          focused: restoredWorkspace.splitFocused,
+        }
+      : null,
+  );
+  const [splitRatio, setSplitRatio] = React.useState(
+    () => restoredWorkspace?.splitRatio ?? 50,
+  );
   const [resizingSplit, setResizingSplit] = React.useState(false);
   const [dropActive, setDropActive] = React.useState(false);
   const splitContainerRef = React.useRef<HTMLDivElement | null>(null);
@@ -116,8 +153,13 @@ export function Workspace({ projectId }: { projectId: string }) {
 
   const storedTabs =
     tabState && tabState.projectId === projectId ? tabState : null;
-  const openTabs = (storedTabs?.open ?? (defaultEntryId ? [defaultEntryId] : []))
-    .filter((id) => id === PREVIEW_TAB_ID || fileIds.has(id));
+  const openTabs = React.useMemo(
+    () =>
+      (storedTabs?.open ?? (defaultEntryId ? [defaultEntryId] : [])).filter(
+        (id) => id === PREVIEW_TAB_ID || fileIds.has(id),
+      ),
+    [storedTabs, defaultEntryId, fileIds],
+  );
   // `null` is meaningful here (all tabs closed); only fall back to the
   // project entry file when no tab state has been recorded yet.
   const storedActive = storedTabs ? storedTabs.active : defaultEntryId;
@@ -135,6 +177,7 @@ export function Workspace({ projectId }: { projectId: string }) {
     splitView && splitView.projectId === projectId ? splitView : null;
   const splitTabId =
     storedSplit?.tabId &&
+    storedSplit.tabId !== activeTabId &&
     openTabs.includes(storedSplit.tabId) &&
     (storedSplit.tabId === PREVIEW_TAB_ID || fileIds.has(storedSplit.tabId))
       ? storedSplit.tabId
@@ -180,6 +223,42 @@ export function Workspace({ projectId }: { projectId: string }) {
     },
     [projectId],
   );
+
+  // Persist workspace state immediately on tab/split/live changes so quick
+  // reloads never lose open tabs, and debounce only while dragging the divider.
+  const workspaceSnapshot = React.useMemo<StoredWorkspace | null>(() => {
+    if (!loaded || !project) return null;
+    return {
+      open: openTabs,
+      active: activeTabId,
+      splitTabId,
+      splitFocused: focusedPane,
+      splitRatio,
+      live: liveServer && previewRequested,
+    };
+  }, [
+    loaded,
+    project,
+    openTabs,
+    activeTabId,
+    splitTabId,
+    focusedPane,
+    splitRatio,
+    liveServer,
+    previewRequested,
+  ]);
+
+  React.useEffect(() => {
+    if (!workspaceSnapshot) return;
+    if (!resizingSplit) {
+      saveWorkspace(projectId, workspaceSnapshot);
+      return;
+    }
+    const timeout = window.setTimeout(() => {
+      saveWorkspace(projectId, workspaceSnapshot);
+    }, 200);
+    return () => window.clearTimeout(timeout);
+  }, [projectId, workspaceSnapshot, resizingSplit]);
 
   // Rebuild the preview as the user types while the live server is running.
   React.useEffect(() => {

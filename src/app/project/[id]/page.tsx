@@ -16,5 +16,5 @@ export default async function ProjectPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <Workspace projectId={id} />;
+  return <Workspace key={id} projectId={id} />;
 }
