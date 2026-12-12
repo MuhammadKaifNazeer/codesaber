@@ -88,8 +88,10 @@ export function Workspace({ projectId }: { projectId: string }) {
     focused: PaneId;
   } | null>(null);
   const [splitRatio, setSplitRatio] = React.useState(50);
+  const [resizingSplit, setResizingSplit] = React.useState(false);
   const [dropActive, setDropActive] = React.useState(false);
   const splitContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const resizeCleanupRef = React.useRef<(() => void) | null>(null);
 
   const entryFile = React.useMemo(() => {
     if (!project) return null;
@@ -436,30 +438,86 @@ export function Workspace({ projectId }: { projectId: string }) {
 
   const handleSplitResizeStart = React.useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
-      event.preventDefault();
+      if (event.pointerType === "mouse" && event.button !== 0) return;
       const container = splitContainerRef.current;
       if (!container) return;
 
-      const rect = container.getBoundingClientRect();
-      document.body.style.userSelect = "none";
-      document.body.style.cursor = "col-resize";
+      event.preventDefault();
+      resizeCleanupRef.current?.();
 
-      const onMove = (moveEvent: PointerEvent) => {
-        const ratio = ((moveEvent.clientX - rect.left) / rect.width) * 100;
+      const rect = container.getBoundingClientRect();
+      const pointerId = event.pointerId;
+      const divider = event.currentTarget;
+
+      // Keep receiving pointer events even when the cursor crosses the
+      // preview iframe (without this, the iframe swallows pointerup and the
+      // divider keeps following the cursor after release).
+      try {
+        divider.setPointerCapture(pointerId);
+      } catch {
+        // Pointer capture is best-effort.
+      }
+
+      const update = (clientX: number) => {
+        const ratio = ((clientX - rect.left) / rect.width) * 100;
         setSplitRatio(Math.min(75, Math.max(25, ratio)));
       };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
+
+      let finished = false;
+
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        setResizingSplit(false);
         document.body.style.userSelect = "";
         document.body.style.cursor = "";
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        window.removeEventListener("blur", onUp);
+        if (divider.hasPointerCapture?.(pointerId)) {
+          divider.releasePointerCapture(pointerId);
+        }
+        if (resizeCleanupRef.current === finish) {
+          resizeCleanupRef.current = null;
+        }
       };
+
+      const isMouse = event.pointerType === "mouse";
+
+      function onMove(moveEvent: PointerEvent) {
+        if (moveEvent.pointerId !== pointerId) return;
+        // The button may have been released over another window/iframe.
+        if (isMouse && moveEvent.buttons === 0) {
+          finish();
+          return;
+        }
+        update(moveEvent.clientX);
+      }
+
+      function onUp() {
+        finish();
+      }
+
+      document.body.style.userSelect = "none";
+      document.body.style.cursor = "col-resize";
+      setResizingSplit(true);
 
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      window.addEventListener("blur", onUp);
+
+      resizeCleanupRef.current = finish;
     },
     [],
   );
+
+  React.useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.();
+    };
+  }, []);
 
   const handleDragOver = React.useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {
@@ -771,8 +829,12 @@ export function Workspace({ projectId }: { projectId: string }) {
                   role="separator"
                   aria-orientation="vertical"
                   aria-label="Resize split view"
+                  aria-valuemin={25}
+                  aria-valuemax={75}
+                  aria-valuenow={Math.round(splitRatio)}
                   onPointerDown={handleSplitResizeStart}
-                  className="group relative z-10 -mx-px w-1 shrink-0 cursor-col-resize bg-editor-border transition-colors hover:bg-primary/60"
+                  className="group relative z-10 -mx-px w-1 shrink-0 touch-none cursor-col-resize bg-editor-border transition-colors hover:bg-primary/60 data-[resizing=true]:bg-primary"
+                  data-resizing={resizingSplit}
                 >
                   <span className="absolute inset-y-0 -left-1 -right-1" />
                 </div>
@@ -822,6 +884,13 @@ export function Workspace({ projectId }: { projectId: string }) {
           </div>
         </main>
       </div>
+
+      {resizingSplit ? (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-[100] cursor-col-resize touch-none select-none"
+        />
+      ) : null}
 
       <StatusBar
         live={liveServer}

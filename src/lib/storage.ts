@@ -2,6 +2,7 @@ import type { Project } from "@/lib/types";
 
 export const PROJECTS_STORAGE_KEY = "codesaber:projects:v1";
 const LEGACY_PROJECTS_STORAGE_KEY = "codeforge:projects:v1";
+const STORAGE_MIGRATION_KEY = "codesaber:storage-migrated:v1";
 const CHANNEL_NAME = "codesaber:events";
 
 type ProjectEvent = { type: "project-updated"; projectId: string };
@@ -27,13 +28,21 @@ const EMPTY_PROJECTS: Project[] = [];
 function readProjectsRaw(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    const current = window.localStorage.getItem(PROJECTS_STORAGE_KEY);
-    if (current !== null) return current;
-    const legacy = window.localStorage.getItem(LEGACY_PROJECTS_STORAGE_KEY);
-    if (legacy !== null) {
-      window.localStorage.setItem(PROJECTS_STORAGE_KEY, legacy);
-      return legacy;
+    const migrated =
+      window.localStorage.getItem(STORAGE_MIGRATION_KEY) === "1";
+    if (!migrated) {
+      window.localStorage.setItem(STORAGE_MIGRATION_KEY, "1");
+      const legacyRaw = window.localStorage.getItem(
+        LEGACY_PROJECTS_STORAGE_KEY,
+      );
+      const legacyProjects = parseProjects(legacyRaw);
+      if (legacyProjects.length > 0) {
+        const serialized = JSON.stringify(legacyProjects);
+        window.localStorage.setItem(PROJECTS_STORAGE_KEY, serialized);
+        return serialized;
+      }
     }
+    return window.localStorage.getItem(PROJECTS_STORAGE_KEY);
   } catch {
     // Ignore unavailable storage.
   }
