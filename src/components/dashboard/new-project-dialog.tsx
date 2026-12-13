@@ -3,7 +3,14 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { FileCode2, ListChecks, Loader2, PanelsTopLeft } from "lucide-react";
+import {
+  FileCode2,
+  Globe2,
+  ListChecks,
+  Loader2,
+  Lock,
+  PanelsTopLeft,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useProjects } from "@/hooks/use-projects";
 import { PROJECT_TEMPLATES } from "@/lib/templates";
-import type { ProjectTemplateId } from "@/lib/types";
+import type { ProjectTemplateId, ProjectVisibility } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const TEMPLATE_ICONS: Record<ProjectTemplateId, React.ElementType> = {
@@ -62,6 +69,8 @@ function NewProjectForm({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [name, setName] = React.useState("");
   const [template, setTemplate] = React.useState<ProjectTemplateId>("blank");
+  const [visibility, setVisibility] =
+    React.useState<ProjectVisibility>("private");
   const [submitting, setSubmitting] = React.useState(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -72,6 +81,7 @@ function NewProjectForm({ onClose }: { onClose: () => void }) {
       const project = await createProject(
         name.trim() || "Untitled project",
         template,
+        visibility,
       );
       onClose();
       toast.success("Project created", {
@@ -129,6 +139,70 @@ function NewProjectForm({ onClose }: { onClose: () => void }) {
                 <span className="text-sm font-medium">{entry.name}</span>
                 <span className="text-xs leading-relaxed text-muted-foreground">
                   {entry.description}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <Label>Project visibility</Label>
+          <span className="text-xs text-muted-foreground">
+            You can change this later in project settings.
+          </span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(
+            [
+              {
+                value: "private",
+                title: "Private",
+                description: "Only you can open and edit this project.",
+                icon: Lock,
+              },
+              {
+                value: "public",
+                title: "Public",
+                description:
+                  "List it in the community and let anyone preview or fork it.",
+                icon: Globe2,
+              },
+            ] as const
+          ).map((option) => {
+            const selected = visibility === option.value;
+            const Icon = option.icon;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setVisibility(option.value)}
+                aria-pressed={selected}
+                className={cn(
+                  "flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                  selected
+                    ? "border-primary bg-primary/5 ring-1 ring-primary"
+                    : "border-border hover:border-foreground/25 hover:bg-muted/50",
+                )}
+              >
+                <span
+                  className={cn(
+                    "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg",
+                    selected
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  <Icon className="size-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">
+                    {option.title}
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                    {option.description}
+                  </span>
                 </span>
               </button>
             );

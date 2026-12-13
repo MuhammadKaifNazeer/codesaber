@@ -5,11 +5,15 @@ import Link from "next/link";
 import {
   Copy,
   Download,
+  ExternalLink,
   FileCode2,
   FolderOpen,
+  Globe2,
+  Lock,
   MoreHorizontal,
   Pencil,
   Play,
+  Settings,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -43,6 +47,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ProjectSettingsDialog } from "@/components/dashboard/project-settings-dialog";
 import { useProjects } from "@/hooks/use-projects";
 import { downloadProjectZip } from "@/lib/download";
 import { formatFullDate, formatRelativeTime } from "@/lib/format";
@@ -53,6 +58,7 @@ export function ProjectCard({ project }: { project: Project }) {
   const { updateProject, deleteProject, duplicateProject } = useProjects();
   const [renameOpen, setRenameOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [name, setName] = React.useState(project.name);
 
   const languages = React.useMemo(() => {
@@ -160,6 +166,9 @@ export function ProjectCard({ project }: { project: Project }) {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setSettingsOpen(true)}>
+              <Settings /> Project settings
+            </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
                 setName(project.name);
@@ -202,6 +211,22 @@ export function ProjectCard({ project }: { project: Project }) {
 
         <div className="mt-3 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
+            <Badge
+              variant="outline"
+              className={cn(
+                "rounded-md px-1.5 py-0 font-mono text-[10px] font-medium",
+                project.visibility === "public"
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "text-muted-foreground",
+              )}
+            >
+              {project.visibility === "public" ? (
+                <Globe2 className="size-2.5" />
+              ) : (
+                <Lock className="size-2.5" />
+              )}
+              {project.visibility === "public" ? "Public" : "Private"}
+            </Badge>
             {languages.map((language) => (
               <Badge
                 key={language}
@@ -220,7 +245,25 @@ export function ProjectCard({ project }: { project: Project }) {
             {project.files.length} files
           </span>
         </div>
+
+        {project.publishedSlug ? (
+          <a
+            href={`/${project.publishedSlug}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 flex items-center gap-1.5 truncate font-mono text-[11px] text-emerald-600 transition-colors hover:text-emerald-500 dark:text-emerald-400"
+          >
+            <ExternalLink className="size-3 shrink-0" />
+            <span className="truncate">/{project.publishedSlug}</span>
+          </a>
+        ) : null}
       </div>
+
+      <ProjectSettingsDialog
+        project={project}
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+      />
 
       <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
         <DialogContent className="sm:max-w-md">
@@ -263,7 +306,7 @@ export function ProjectCard({ project }: { project: Project }) {
             <AlertDialogTitle>Delete “{project.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
               This permanently removes the project and its {project.files.length}{" "}
-              files from this browser. This action cannot be undone.
+              files from your CodeSaber account. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

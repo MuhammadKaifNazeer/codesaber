@@ -1,8 +1,18 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, FolderCode, FolderPlus, Plus, Search, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  FolderCode,
+  FolderPlus,
+  Plus,
+  Search,
+  Users,
+  X,
+} from "lucide-react";
 import { useSession } from "next-auth/react";
 
 import { UserNav } from "@/components/auth/user-nav";
@@ -51,6 +61,13 @@ export function Dashboard() {
     (total, project) => total + project.files.length,
     0,
   );
+  const publicCount = projects.filter(
+    (project) => project.visibility === "public",
+  ).length;
+  const publishedCount = projects.filter(
+    (project) => project.publishedSlug,
+  ).length;
+  const user = session?.user;
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -70,6 +87,12 @@ export function Dashboard() {
               <Link href="/">
                 <ArrowLeft />
                 Home
+              </Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+              <Link href="/community">
+                <Users />
+                Community
               </Link>
             </Button>
             <GithubButton variant="outline" compactOnMobile />
@@ -119,7 +142,68 @@ export function Dashboard() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-col gap-3 sm:w-72">
+                {user ? (
+                  <div className="rounded-2xl border bg-card/80 p-4 shadow-sm backdrop-blur">
+                    <div className="flex items-center gap-3">
+                      {user.image ? (
+                        <Image
+                          src={user.image}
+                          alt={user.name ?? "Your avatar"}
+                          width={44}
+                          height={44}
+                          className="size-11 rounded-full object-cover ring-1 ring-border"
+                        />
+                      ) : (
+                        <span className="flex size-11 items-center justify-center rounded-full bg-primary/15 font-mono text-sm font-semibold text-primary">
+                          {(user.username ?? user.name ?? "U")
+                            .slice(0, 2)
+                            .toUpperCase()}
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">
+                          {user.name ?? "CodeSaber user"}
+                        </p>
+                        <p className="truncate font-mono text-xs text-muted-foreground">
+                          {user.username
+                            ? `@${user.username}`
+                            : (user.email ?? "No username")}
+                        </p>
+                      </div>
+                    </div>
+
+                    <dl className="mt-3.5 grid grid-cols-3 gap-px overflow-hidden rounded-lg border bg-border text-center">
+                      {[
+                        ["Projects", projects.length],
+                        ["Public", publicCount],
+                        ["Live", publishedCount],
+                      ].map(([label, value]) => (
+                        <div key={label} className="bg-background/80 px-1 py-2">
+                          <dd className="font-mono text-sm font-semibold">
+                            {value}
+                          </dd>
+                          <dt className="mt-0.5 text-[10px] text-muted-foreground">
+                            {label}
+                          </dt>
+                        </div>
+                      ))}
+                    </dl>
+
+                    <Button
+                      asChild
+                      variant="ghost"
+                      size="sm"
+                      className="mt-2.5 w-full justify-between"
+                    >
+                      <Link href={user.username ? `/u/${user.username}` : "/onboarding/username"}>
+                        View your profile
+                        <ArrowUpRight />
+                      </Link>
+                    </Button>
+                  </div>
+                ) : null}
+
                 <Button onClick={() => setNewProjectOpen(true)}>
                   <FolderPlus />
                   New project
