@@ -8,6 +8,7 @@ import {
   Files,
   MonitorPlay,
   Settings,
+  Settings2,
 } from "lucide-react";
 
 import { LogoMark } from "@/components/logo";
@@ -24,6 +25,7 @@ interface ActivityBarProps {
   onToggleSidebar: () => void;
   onGoLive: () => void;
   onExport: () => void;
+  onOpenProjectSettings: () => void;
   onOpenSettings: () => void;
 }
 
@@ -131,6 +133,7 @@ export function ActivityBar({
   onToggleSidebar,
   onGoLive,
   onExport,
+  onOpenProjectSettings,
   onOpenSettings,
 }: ActivityBarProps) {
   return (
@@ -138,7 +141,7 @@ export function ActivityBar({
       <Link
         href="/dashboard"
         className="flex h-12 w-12 items-center justify-center"
-        aria-label="Back to dashboard"
+        aria-label="Back to your profile"
       >
         <LogoMark className="size-6 rounded-md" />
       </Link>
@@ -162,8 +165,14 @@ export function ActivityBar({
       </div>
 
       <div className="mt-auto flex flex-col items-center gap-1 pb-2">
-        <ActivityButton label="Editor settings" onClick={onOpenSettings}>
+        <ActivityButton
+          label="Project settings"
+          onClick={onOpenProjectSettings}
+        >
           <Settings className="size-[18px]" />
+        </ActivityButton>
+        <ActivityButton label="Editor settings" onClick={onOpenSettings}>
+          <Settings2 className="size-[18px]" />
         </ActivityButton>
         <div className="flex size-10 items-center justify-center">
           <ProfileButton />

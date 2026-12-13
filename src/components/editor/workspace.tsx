@@ -28,6 +28,7 @@ import {
   type CursorPosition,
 } from "@/components/editor/code-editor";
 import { EditorSettingsDialog } from "@/components/editor/editor-settings-dialog";
+import { ProjectSettingsDialog } from "@/components/dashboard/project-settings-dialog";
 import {
   EditorTabs,
   PREVIEW_TAB_ID,
@@ -115,6 +116,7 @@ export function Workspace({ projectId }: { projectId: string }) {
     position: CursorPosition;
   } | null>(null);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [projectSettingsOpen, setProjectSettingsOpen] = React.useState(false);
   const [publishOpen, setPublishOpen] = React.useState(false);
   const [updateOpen, setUpdateOpen] = React.useState(false);
   const [updatingLive, setUpdatingLive] = React.useState(false);
@@ -726,7 +728,7 @@ export function Workspace({ projectId }: { projectId: string }) {
             This project may have been deleted, or you do not have access to it.
           </p>
           <Button asChild className="mt-6">
-            <Link href="/dashboard">Back to dashboard</Link>
+            <Link href="/dashboard">Back to your profile</Link>
           </Button>
         </div>
       </div>
@@ -744,12 +746,12 @@ export function Workspace({ projectId }: { projectId: string }) {
               size="icon-xs"
               className="text-muted-foreground"
             >
-              <Link href="/dashboard" aria-label="Back to dashboard">
+              <Link href="/dashboard" aria-label="Back to your profile">
                 <ChevronLeft />
               </Link>
             </Button>
           </TooltipTrigger>
-          <TooltipContent side="bottom">Dashboard</TooltipContent>
+          <TooltipContent side="bottom">Your profile</TooltipContent>
         </Tooltip>
 
         <LogoMark className="size-5 rounded-md" />
@@ -906,6 +908,7 @@ export function Workspace({ projectId }: { projectId: string }) {
           onToggleSidebar={() => setSidebarOpen((value) => !value)}
           onGoLive={handleGoLive}
           onExport={handleExportZip}
+          onOpenProjectSettings={() => setProjectSettingsOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
@@ -1097,6 +1100,12 @@ export function Workspace({ projectId }: { projectId: string }) {
         onOpenChange={setSettingsOpen}
         settings={settings}
         onUpdate={updateSettings}
+      />
+
+      <ProjectSettingsDialog
+        project={project}
+        open={projectSettingsOpen}
+        onOpenChange={setProjectSettingsOpen}
       />
     </div>
   );
