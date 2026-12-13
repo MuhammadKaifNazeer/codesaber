@@ -88,7 +88,11 @@ function noEntryPage(projectName: string): string {
  * compiled and inlined as <script>, so the result can be rendered in an
  * iframe or opened in a standalone tab.
  */
-export function buildPreviewHtml(project: Project): string {
+export function buildPreviewHtml(
+  project: Project,
+  options: { errorOverlay?: boolean } = {},
+): string {
+  const { errorOverlay = true } = options;
   const htmlFiles = project.files.filter((file) => file.language === "html");
   const entry =
     htmlFiles.find((file) => file.id === project.entryFileId) ??
@@ -167,7 +171,7 @@ export function buildPreviewHtml(project: Project): string {
       : `${html}\n${extraScripts}`;
   }
 
-  return injectErrorOverlay(html);
+  return errorOverlay ? injectErrorOverlay(html) : html;
 }
 
 function compileScript(file: ProjectFile): string {

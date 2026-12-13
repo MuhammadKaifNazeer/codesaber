@@ -18,6 +18,8 @@ export interface ProjectFile {
   content: string;
 }
 
+export type ProjectVisibility = "private" | "public";
+
 export interface Project {
   id: string;
   name: string;
@@ -25,8 +27,34 @@ export interface Project {
   files: ProjectFile[];
   /** Preferred HTML file used to render the live preview. */
   entryFileId: string | null;
+  /** Private projects are visible only to their owner. */
+  visibility: ProjectVisibility;
+  /** Live site slug, or null when the project has never been published. */
+  publishedSlug: string | null;
+  /** Snapshot name shown on the published site. */
+  publishedName: string | null;
+  /** When the published snapshot was last refreshed, or null. */
+  publishedAt: number | null;
+  /** Source project id when this project was created by forking. */
+  forkedFromId: string | null;
   createdAt: number;
   updatedAt: number;
+}
+
+/** Minimal owner info attached to projects shown in public surfaces. */
+export interface ProjectOwner {
+  id: string;
+  username: string | null;
+  name: string | null;
+  image: string | null;
+}
+
+/** A project plus the community metadata rendered on cards and detail pages. */
+export interface ProjectWithMeta extends Project {
+  owner: ProjectOwner | null;
+  starCount: number;
+  forkCount: number;
+  starred: boolean;
 }
 
 export type ProjectTemplateId = "blank" | "landing" | "todo";

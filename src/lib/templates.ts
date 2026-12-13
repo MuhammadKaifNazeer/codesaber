@@ -4,6 +4,7 @@ import {
   type Project,
   type ProjectFile,
   type ProjectTemplateId,
+  type ProjectVisibility,
 } from "@/lib/types";
 
 export interface ProjectTemplate {
@@ -831,6 +832,7 @@ export function filesFromTemplate(
 export function createProject(
   name: string,
   templateId: ProjectTemplateId = "blank",
+  visibility: ProjectVisibility = "private",
 ): Project {
   const now = Date.now();
   const files = filesFromTemplate(templateId);
@@ -847,6 +849,11 @@ export function createProject(
         ?.description ?? "",
     files,
     entryFileId: entry?.id ?? null,
+    visibility,
+    publishedSlug: null,
+    publishedName: null,
+    publishedAt: null,
+    forkedFromId: null,
     createdAt: now,
     updatedAt: now,
   };

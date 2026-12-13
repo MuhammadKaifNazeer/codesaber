@@ -12,6 +12,32 @@ export function toProject(row: ProjectRow): Project {
     description: row.description,
     files: Array.isArray(row.files) ? row.files : [],
     entryFileId: row.entryFileId ?? null,
+    visibility: row.visibility === "public" ? "public" : "private",
+    publishedSlug: row.publishedSlug ?? null,
+    publishedName: row.publishedName ?? null,
+    publishedAt: row.publishedAt ? row.publishedAt.getTime() : null,
+    forkedFromId: row.forkedFromId ?? null,
+    createdAt: row.createdAt.getTime(),
+    updatedAt: row.updatedAt.getTime(),
+  };
+}
+
+/** The published snapshot, if the project has one. */
+export function publishedSnapshot(row: ProjectRow): Project | null {
+  if (!row.publishedSlug || !row.publishedAt) return null;
+  if (!Array.isArray(row.publishedFiles)) return null;
+
+  return {
+    id: row.id,
+    name: row.publishedName ?? row.name,
+    description: row.description,
+    files: row.publishedFiles,
+    entryFileId: row.publishedEntryFileId ?? null,
+    visibility: "public",
+    publishedSlug: row.publishedSlug,
+    publishedName: row.publishedName ?? row.name,
+    publishedAt: row.publishedAt.getTime(),
+    forkedFromId: row.forkedFromId ?? null,
     createdAt: row.createdAt.getTime(),
     updatedAt: row.updatedAt.getTime(),
   };

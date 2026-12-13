@@ -20,6 +20,7 @@ export const users = pgTable("user", {
   emailVerified: timestamp("emailVerified", { mode: "date" }),
   image: text("image"),
   username: text("username").unique(),
+  bio: text("bio"),
   createdAt: timestamp("createdAt", { mode: "date" }).defaultNow().notNull(),
   updatedAt: timestamp("updatedAt", { mode: "date" }).defaultNow().notNull(),
 });
@@ -83,8 +84,44 @@ export const projects = pgTable(
     description: text("description").notNull().default(""),
     files: jsonb("files").$type<ProjectFile[]>().notNull().default([]),
     entryFileId: text("entryFileId"),
+    /** "private" projects are visible only to their owner. */
+    visibility: text("visibility")
+      .$type<"private" | "public">()
+      .notNull()
+      .default("private"),
+    /** Live site slug. When set, the project is published at /[slug]. */
+    publishedSlug: text("publishedSlug").unique(),
+    /** Snapshot captured at publish time, so live sites only change on update. */
+    publishedName: text("publishedName"),
+    publishedFiles: jsonb("publishedFiles").$type<ProjectFile[]>(),
+    publishedEntryFileId: text("publishedEntryFileId"),
+    publishedAt: timestamp("publishedAt", { mode: "date" }),
+    /** Original project when this project was created by forking. */
+    forkedFromId: text("forkedFromId"),
     createdAt: timestamp("createdAt", { mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updatedAt", { mode: "date" }).defaultNow().notNull(),
   },
-  (table) => [index("project_user_id_idx").on(table.userId)],
+  (table) => [
+    index("project_user_id_idx").on(table.userId),
+    index("project_visibility_idx").on(table.visibility),
+    index("project_forked_from_idx").on(table.forkedFromId),
+  ],
+);
+
+/** One row per user per starred project. */
+export const stars = pgTable(
+  "star",
+  {
+    userId: text("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    projectId: text("projectId")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    createdAt: timestamp("createdAt", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.projectId] }),
+    index("star_project_id_idx").on(table.projectId),
+  ],
 );
