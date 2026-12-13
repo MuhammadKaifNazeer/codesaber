@@ -6,9 +6,13 @@ import { db } from "@/db";
 import { projects } from "@/db/schema";
 import { sanitizeProjectFiles, toProject } from "@/lib/projects-db";
 import { createProject as createProjectFromTemplate } from "@/lib/templates";
-import type { ProjectTemplateId } from "@/lib/types";
+import type { ProjectTemplateId, ProjectVisibility } from "@/lib/types";
 
 const TEMPLATE_IDS = new Set<ProjectTemplateId>(["blank", "landing", "todo"]);
+
+function parseVisibility(value: unknown): ProjectVisibility {
+  return value === "public" ? "public" : "private";
+}
 
 export async function GET() {
   const session = await auth();
@@ -46,6 +50,7 @@ export async function POST(request: Request) {
       ? payload.name.trim().slice(0, 80)
       : "Untitled project";
 
+  const visibility = parseVisibility(payload.visibility);
   const customFiles = sanitizeProjectFiles(payload.files);
 
   let projectToInsert: {
@@ -92,6 +97,7 @@ export async function POST(request: Request) {
       description: projectToInsert.description,
       files: projectToInsert.files,
       entryFileId: projectToInsert.entryFileId,
+      visibility,
       createdAt: now,
       updatedAt: now,
     })
