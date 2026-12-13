@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   ExternalLink,
   FileCode2,
@@ -15,7 +16,7 @@ import {
   Loader2,
   PanelRightClose,
   Play,
-  Settings2,
+  RefreshCw,
   Square,
   X,
 } from "lucide-react";
@@ -36,10 +37,20 @@ import {
 import { FileExplorer } from "@/components/editor/file-explorer";
 import { FileIcon } from "@/components/editor/file-icon";
 import { LivePreview } from "@/components/editor/live-preview";
+import { PublishSiteDialog } from "@/components/editor/publish-site-dialog";
 import { StatusBar } from "@/components/editor/status-bar";
-import { UserNav } from "@/components/auth/user-nav";
 import { LogoMark } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -62,7 +73,8 @@ import { loadWorkspace, saveWorkspace, type StoredWorkspace } from "@/lib/worksp
 import type { Project, ProjectFile } from "@/lib/types";
 
 export function Workspace({ projectId }: { projectId: string }) {
-  const { projects, loaded, updateFileContent, saveNow } = useProjects();
+  const { projects, loaded, updateFileContent, saveNow, publishProject } =
+    useProjects();
   const project = projects.find((entry) => entry.id === projectId);
   const { settings, update: updateSettings } = useEditorSettings();
 
@@ -103,6 +115,9 @@ export function Workspace({ projectId }: { projectId: string }) {
     position: CursorPosition;
   } | null>(null);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [publishOpen, setPublishOpen] = React.useState(false);
+  const [updateOpen, setUpdateOpen] = React.useState(false);
+  const [updatingLive, setUpdatingLive] = React.useState(false);
   const [splitView, setSplitView] = React.useState<{
     projectId: string;
     tabId: string | null;
@@ -347,6 +362,35 @@ export function Workspace({ projectId }: { projectId: string }) {
     downloadFile(focusedFile);
     toast.success("Download started", { description: focusedFile.name });
   }, [focusedFile, saveNow]);
+
+  const handleCopyLiveUrl = React.useCallback(() => {
+    if (!project?.publishedSlug || typeof window === "undefined") return;
+    void navigator.clipboard
+      .writeText(`${window.location.origin}/${project.publishedSlug}`)
+      .then(() => toast.success("Live site link copied"))
+      .catch(() => toast.error("Could not copy the live link"));
+  }, [project]);
+
+  const handleUpdateLive = React.useCallback(
+    async (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+      if (!project) return;
+      setUpdatingLive(true);
+      const result = await publishProject(project.id);
+      setUpdatingLive(false);
+      if (!result) return;
+      setUpdateOpen(false);
+      toast.success("Live site updated", {
+        description: `${window.location.origin}/${result.project.publishedSlug}`,
+        action: {
+          label: "Open site",
+          onClick: () =>
+            window.open(`/${result.project.publishedSlug}`, "_blank", "noopener,noreferrer"),
+        },
+      });
+    },
+    [project, publishProject],
+  );
 
   const activateTab = React.useCallback(
     (tabId: string) => {
@@ -807,22 +851,51 @@ export function Workspace({ projectId }: { projectId: string }) {
           </DropdownMenu>
 
           <ThemeToggle />
-          <UserNav compact />
 
-          <Tooltip>
-            <TooltipTrigger asChild>
+          {project.publishedSlug ? (
+            <div className="flex items-center">
               <Button
-                variant="ghost"
-                size="icon-sm"
-                className="hidden text-muted-foreground sm:inline-flex"
-                onClick={() => setSettingsOpen(true)}
-                aria-label="Editor settings"
+                size="sm"
+                variant="outline"
+                className="rounded-r-none border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-400"
+                onClick={() => setUpdateOpen(true)}
               >
-                <Settings2 />
+                <RefreshCw className="size-3.5" />
+                <span className="hidden sm:inline">Update</span>
               </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">Editor settings</TooltipContent>
-          </Tooltip>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="icon-sm"
+                    variant="outline"
+                    className="rounded-l-none border-l-0 border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600 dark:text-emerald-400"
+                    aria-label="Published site options"
+                  >
+                    <ChevronDown className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuItem asChild>
+                    <a
+                      href={`/${project.publishedSlug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink /> View live site
+                    </a>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={handleCopyLiveUrl}>
+                    <Copy /> Copy live link
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          ) : (
+            <Button size="sm" onClick={() => setPublishOpen(true)}>
+              <Globe2 className="size-3.5" />
+              <span className="hidden sm:inline">Publish</span>
+            </Button>
+          )}
         </div>
       </header>
 
@@ -965,6 +1038,44 @@ export function Workspace({ projectId }: { projectId: string }) {
           </div>
         </main>
       </div>
+
+      <PublishSiteDialog
+        project={project}
+        open={publishOpen}
+        onOpenChange={setPublishOpen}
+      />
+
+      <AlertDialog open={updateOpen} onOpenChange={setUpdateOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Update the live site?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This replaces{" "}
+              <span className="font-mono text-foreground">
+                /{project.publishedSlug}
+              </span>{" "}
+              with your current code. Visitors will see the new version
+              immediately.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={updatingLive}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleUpdateLive}
+              disabled={updatingLive}
+            >
+              {updatingLive ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <RefreshCw />
+              )}
+              {updatingLive ? "Updating…" : "Update live site"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {resizingSplit ? (
         <div

@@ -20,18 +20,41 @@ import {
   type Project,
   type ProjectFile,
   type ProjectTemplateId,
+  type ProjectVisibility,
 } from "@/lib/types";
+
+interface PublishResult {
+  project: Project;
+  url: string;
+}
 
 interface ProjectsContextValue {
   projects: Project[];
   loaded: boolean;
-  createProject: (name: string, templateId: ProjectTemplateId) => Promise<Project>;
+  createProject: (
+    name: string,
+    templateId: ProjectTemplateId,
+    visibility?: ProjectVisibility,
+  ) => Promise<Project>;
   deleteProject: (projectId: string) => Promise<void>;
   duplicateProject: (projectId: string) => Promise<Project | null>;
+  forkProject: (projectId: string) => Promise<Project | null>;
   updateProject: (
     projectId: string,
     patch: Partial<Pick<Project, "name" | "description" | "entryFileId">>,
   ) => void;
+  setVisibility: (
+    projectId: string,
+    visibility: ProjectVisibility,
+  ) => Promise<Project | null>;
+  publishProject: (
+    projectId: string,
+    slug?: string,
+  ) => Promise<PublishResult | null>;
+  changePublishedSlug: (
+    projectId: string,
+    slug: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
   addFile: (projectId: string, name: string, content?: string) => ProjectFile;
   updateFileContent: (
     projectId: string,
@@ -86,6 +109,7 @@ async function patchProjectOnServer(
         description: project.description,
         entryFileId: project.entryFileId,
         files: project.files,
+        visibility: project.visibility,
       }),
     });
     if (!response.ok && response.status !== 401) {
@@ -222,9 +246,13 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
     }
   }, [flushAll]);
 
-  const createProject = useCallback(
-    async (name: string, templateId: ProjectTemplateId) => {
-      const localProject = createProjectFromTemplate(name, templateId);
+  const createProject = useCallback<ProjectsContextValue["createProject"]>(
+    async (name, templateId, visibility = "private") => {
+      const localProject = createProjectFromTemplate(
+        name,
+        templateId,
+        visibility,
+      );
       setProjects((previous) => [localProject, ...previous]);
 
       try {
@@ -237,6 +265,7 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
             description: localProject.description,
             files: localProject.files,
             entryFileId: localProject.entryFileId,
+            visibility: localProject.visibility,
           }),
         });
         if (!response.ok) {
@@ -310,6 +339,10 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
       entryFileId:
         files.find((file) => file.name === entry?.name)?.id ??
         source.entryFileId,
+      publishedSlug: null,
+      publishedName: null,
+      publishedAt: null,
+      forkedFromId: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -326,6 +359,7 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
           description: copy.description,
           files: copy.files,
           entryFileId: copy.entryFileId,
+          visibility: copy.visibility,
         }),
       });
       if (!response.ok) {
@@ -522,6 +556,131 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
     [mutateProject],
   );
 
+  const replaceProject = useCallback((project: Project) => {
+    setProjects((previous) =>
+      previous.some((entry) => entry.id === project.id)
+        ? previous.map((entry) => (entry.id === project.id ? project : entry))
+        : [project, ...previous],
+    );
+  }, []);
+
+  const setVisibility = useCallback<
+    ProjectsContextValue["setVisibility"]
+  >(async (projectId, visibility) => {
+    const previous = projectsRef.current.find(
+      (project) => project.id === projectId,
+    );
+    if (!previous) return null;
+
+    try {
+      const response = await fetch(`/api/projects/${projectId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ visibility }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        project?: Project;
+        error?: string;
+      };
+      if (!response.ok || !data.project) {
+        throw new Error(data.error ?? "Could not update visibility");
+      }
+      replaceProject(data.project);
+      return data.project;
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not update visibility",
+      );
+      return null;
+    }
+  }, [replaceProject]);
+
+  const publishProject = useCallback<
+    ProjectsContextValue["publishProject"]
+  >(async (projectId, slug) => {
+    const project = projectsRef.current.find(
+      (entry) => entry.id === projectId,
+    );
+    const previousSlug = project?.publishedSlug ?? null;
+
+    try {
+      const response = await fetch(`/api/projects/${projectId}/publish`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(slug ? { slug } : {}),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        project?: Project;
+        url?: string;
+        error?: string;
+      };
+      if (!response.ok || !data.project) {
+        throw new Error(data.error ?? "Could not publish this project");
+      }
+      replaceProject(data.project);
+      return {
+        project: data.project,
+        url: data.url ?? `/${data.project.publishedSlug ?? previousSlug ?? ""}`,
+      };
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not publish this project",
+      );
+      return null;
+    }
+  }, [replaceProject]);
+
+  const changePublishedSlug = useCallback<
+    ProjectsContextValue["changePublishedSlug"]
+  >(async (projectId, slug) => {
+    try {
+      const response = await fetch(`/api/projects/${projectId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ publishedSlug: slug }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        project?: Project;
+        error?: string;
+      };
+      if (!response.ok || !data.project) {
+        return {
+          ok: false,
+          error: data.error ?? "Could not change the published URL",
+        };
+      }
+      replaceProject(data.project);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Could not change the published URL" };
+    }
+  }, [replaceProject]);
+
+  const forkProject = useCallback<ProjectsContextValue["forkProject"]>(
+    async (projectId) => {
+      try {
+        const response = await fetch(`/api/projects/${projectId}/fork`, {
+          method: "POST",
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          project?: Project;
+          error?: string;
+        };
+        if (!response.ok || !data.project) {
+          throw new Error(data.error ?? "Could not fork this project");
+        }
+        replaceProject(data.project);
+        return data.project;
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "Could not fork this project",
+        );
+        return null;
+      }
+    },
+    [replaceProject],
+  );
+
   const value = useMemo<ProjectsContextValue>(
     () => ({
       projects,
@@ -529,7 +688,11 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
       createProject,
       deleteProject,
       duplicateProject,
+      forkProject,
       updateProject,
+      setVisibility,
+      publishProject,
+      changePublishedSlug,
       addFile,
       updateFileContent,
       renameFile,
@@ -544,7 +707,11 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
       createProject,
       deleteProject,
       duplicateProject,
+      forkProject,
       updateProject,
+      setVisibility,
+      publishProject,
+      changePublishedSlug,
       addFile,
       updateFileContent,
       renameFile,

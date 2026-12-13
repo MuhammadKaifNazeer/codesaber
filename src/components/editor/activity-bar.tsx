@@ -1,13 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import {
   Download,
   Files,
-  Home,
   MonitorPlay,
-  Settings2,
-  ShieldCheck,
+  Settings,
 } from "lucide-react";
 
 import { LogoMark } from "@/components/logo";
@@ -65,6 +65,66 @@ function ActivityButton({
   );
 }
 
+function ProfileButton() {
+  const { data: session, status } = useSession();
+
+  if (status === "loading") {
+    return <div className="size-8 animate-pulse rounded-full bg-muted" />;
+  }
+
+  const user = session?.user;
+  if (!user) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Link
+            href="/auth"
+            className="flex size-8 items-center justify-center rounded-full border bg-muted text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+            aria-label="Sign in"
+          >
+            ?
+          </Link>
+        </TooltipTrigger>
+        <TooltipContent side="right">Sign in</TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  const href = user.username ? `/u/${user.username}` : "/dashboard";
+  const initials = (user.username ?? user.name ?? "U")
+    .slice(0, 2)
+    .toUpperCase();
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          href={href}
+          aria-label={user.username ? `@${user.username} profile` : "Your profile"}
+          className="flex size-8 items-center justify-center overflow-hidden rounded-full ring-1 ring-border transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {user.image ? (
+            <Image
+              src={user.image}
+              alt={user.name ?? "Profile"}
+              width={32}
+              height={32}
+              className="size-8 object-cover"
+            />
+          ) : (
+            <span className="flex size-8 items-center justify-center bg-primary/15 font-mono text-[10px] font-semibold text-primary">
+              {initials}
+            </span>
+          )}
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent side="right">
+        {user.username ? `@${user.username}` : "Your profile"}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function ActivityBar({
   sidebarOpen,
   live,
@@ -101,32 +161,13 @@ export function ActivityBar({
         </ActivityButton>
       </div>
 
-      <div className="mt-auto flex flex-col items-center pb-1">
+      <div className="mt-auto flex flex-col items-center gap-1 pb-2">
         <ActivityButton label="Editor settings" onClick={onOpenSettings}>
-          <Settings2 className="size-[18px]" />
+          <Settings className="size-[18px]" />
         </ActivityButton>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className="flex size-12 items-center justify-center text-muted-foreground/60">
-              <ShieldCheck className="size-[18px]" />
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="right">
-            Saved locally in your browser
-          </TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Link
-              href="/dashboard"
-              className="flex size-12 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-              aria-label="Back to dashboard"
-            >
-              <Home className="size-[18px]" />
-            </Link>
-          </TooltipTrigger>
-          <TooltipContent side="right">Dashboard</TooltipContent>
-        </Tooltip>
+        <div className="flex size-10 items-center justify-center">
+          <ProfileButton />
+        </div>
       </div>
     </div>
   );
