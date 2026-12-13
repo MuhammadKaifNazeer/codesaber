@@ -154,7 +154,7 @@ function PublishSiteForm({
             visibleAvailability === "available" && "border-emerald-500/50",
           )}
         >
-          <span className="flex max-w-[55%] items-center truncate border-r bg-muted/50 px-2.5 font-mono text-xs text-muted-foreground">
+          <span className="flex shrink-0 items-center whitespace-nowrap border-r bg-muted/50 px-2.5 font-mono text-[11px] text-muted-foreground">
             {origin || "https://codesaber.app"}/
           </span>
           <Input
@@ -169,7 +169,7 @@ function PublishSiteForm({
               setMessage(null);
             }}
             placeholder="my-portfolio"
-            className="h-9 rounded-none border-0 font-mono text-sm focus-visible:ring-0"
+            className="h-9 min-w-0 flex-1 rounded-none border-0 font-mono text-sm focus-visible:ring-0"
           />
         </div>
 

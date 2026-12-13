@@ -290,7 +290,7 @@ function ProjectSettingsForm({
                 Change the URL
               </Label>
               <div className="flex items-stretch overflow-hidden rounded-lg border bg-background focus-within:border-ring">
-                <span className="flex max-w-[50%] items-center truncate border-r bg-muted/50 px-2.5 font-mono text-[11px] text-muted-foreground">
+                <span className="flex shrink-0 items-center whitespace-nowrap border-r bg-muted/50 px-2.5 font-mono text-[11px] text-muted-foreground">
                   {origin || "https://codesaber.app"}/
                 </span>
                 <Input
@@ -308,7 +308,7 @@ function ProjectSettingsForm({
                       void saveSlug();
                     }
                   }}
-                  className="h-8 rounded-none border-0 font-mono text-xs focus-visible:ring-0"
+                  className="h-8 min-w-0 flex-1 rounded-none border-0 font-mono text-xs focus-visible:ring-0"
                 />
                 <Button
                   type="button"
