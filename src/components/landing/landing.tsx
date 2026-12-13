@@ -104,6 +104,9 @@ export function Landing() {
             <a href="#open-source" className="transition-colors hover:text-foreground">
               Open source
             </a>
+            <Link href="/community" className="transition-colors hover:text-foreground">
+              Community
+            </Link>
           </nav>
           <div className="flex items-center gap-1.5">
             <GithubButton variant="ghost" compactOnMobile />
@@ -410,6 +413,9 @@ export function Landing() {
           <nav className="flex items-center gap-4">
             <Link href="/dashboard" className="transition-colors hover:text-foreground">
               Dashboard
+            </Link>
+            <Link href="/community" className="transition-colors hover:text-foreground">
+              Community
             </Link>
             <a href="#features" className="transition-colors hover:text-foreground">
               Features

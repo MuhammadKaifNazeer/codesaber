@@ -2,7 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { LayoutDashboard, LogIn, LogOut, UserCheck } from "lucide-react";
+import {
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  UserCheck,
+  UserRound,
+  Users,
+} from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 
 import { Button } from "@/components/ui/button";
@@ -92,6 +99,18 @@ export function UserNav({ compact = false }: { compact?: boolean }) {
             <LayoutDashboard /> Dashboard
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/community">
+            <Users /> Community
+          </Link>
+        </DropdownMenuItem>
+        {user.username ? (
+          <DropdownMenuItem asChild>
+            <Link href={`/u/${user.username}`}>
+              <UserRound /> Your profile
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         {!user.username ? (
           <DropdownMenuItem asChild>
             <Link href="/onboarding/username">
