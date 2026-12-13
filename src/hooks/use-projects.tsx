@@ -109,7 +109,6 @@ async function patchProjectOnServer(
         description: project.description,
         entryFileId: project.entryFileId,
         files: project.files,
-        visibility: project.visibility,
       }),
     });
     if (!response.ok && response.status !== 401) {
