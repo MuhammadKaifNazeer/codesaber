@@ -7,11 +7,11 @@ import {
   FolderCode,
   GitBranch,
   Globe2,
-  LayoutDashboard,
   MonitorPlay,
   ShieldCheck,
   Sparkles,
   Terminal,
+  UserRound,
   Zap,
 } from "lucide-react";
 
@@ -47,7 +47,7 @@ const FEATURES = [
     icon: FolderCode,
     title: "Projects, organised",
     description:
-      "Create, search, rename, duplicate and delete projects from one dashboard. Everything lives in your browser.",
+      "Create, search, rename, duplicate and delete projects from one profile. Publish them live and share them with the community.",
   },
   {
     icon: Download,
@@ -65,7 +65,7 @@ const FEATURES = [
 
 const STEPS = [
   {
-    title: "Open the dashboard",
+    title: "Open your profile",
     description: "Start from a blank starter, a landing page or a TypeScript task app.",
   },
   {
@@ -114,8 +114,8 @@ export function Landing() {
             <UserNav compact />
             <Button asChild size="sm" className="ml-0.5">
               <Link href="/dashboard">
-                <LayoutDashboard />
-                Dashboard
+                <UserRound />
+                Profile
               </Link>
             </Button>
           </div>
@@ -165,7 +165,7 @@ export function Landing() {
                 </Button>
                 <Button asChild size="lg" variant="outline">
                   <Link href="/dashboard">
-                    Open dashboard
+                    Open your profile
                     <ArrowRight />
                   </Link>
                 </Button>
@@ -326,7 +326,7 @@ export function Landing() {
                 </p>
                 <Button asChild className="mt-6">
                   <Link href="/dashboard">
-                    Open the dashboard
+                    Open your profile
                     <ArrowRight />
                   </Link>
                 </Button>
@@ -412,7 +412,7 @@ export function Landing() {
           </span>
           <nav className="flex items-center gap-4">
             <Link href="/dashboard" className="transition-colors hover:text-foreground">
-              Dashboard
+              Profile
             </Link>
             <Link href="/community" className="transition-colors hover:text-foreground">
               Community

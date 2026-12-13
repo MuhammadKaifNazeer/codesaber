@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
-  LayoutDashboard,
   LogIn,
   LogOut,
   UserCheck,
@@ -95,8 +94,8 @@ export function UserNav({ compact = false }: { compact?: boolean }) {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href="/dashboard">
-            <LayoutDashboard /> Dashboard
+          <Link href={user.username ? `/u/${user.username}` : "/dashboard"}>
+            <UserRound /> Your profile
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
@@ -104,13 +103,6 @@ export function UserNav({ compact = false }: { compact?: boolean }) {
             <Users /> Community
           </Link>
         </DropdownMenuItem>
-        {user.username ? (
-          <DropdownMenuItem asChild>
-            <Link href={`/u/${user.username}`}>
-              <UserRound /> Your profile
-            </Link>
-          </DropdownMenuItem>
-        ) : null}
         {!user.username ? (
           <DropdownMenuItem asChild>
             <Link href="/onboarding/username">

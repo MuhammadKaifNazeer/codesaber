@@ -83,7 +83,7 @@ export function FullPreview({ projectId }: { projectId: string }) {
             This project could not be found or you do not have access to it.
           </p>
           <Button asChild className="mt-6">
-            <Link href="/dashboard">Back to dashboard</Link>
+            <Link href="/dashboard">Back to your profile</Link>
           </Button>
         </div>
       </div>
@@ -136,7 +136,7 @@ export function FullPreview({ projectId }: { projectId: string }) {
           </TooltipTrigger>
           <TooltipContent side="top">Refresh</TooltipContent>
         </Tooltip>
-        <Button asChild variant="ghost" size="icon-sm" aria-label="Dashboard">
+        <Button asChild variant="ghost" size="icon-sm" aria-label="Your profile">
           <Link href="/dashboard">
             <ArrowLeft className="size-3.5" />
           </Link>

@@ -1,40 +1,29 @@
-import { Suspense } from "react";
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Loader2 } from "lucide-react";
 
 import { auth } from "@/auth";
-import { Dashboard } from "@/components/dashboard/dashboard";
 
-export const metadata: Metadata = {
-  title: "Dashboard — CodeSaber",
-  description: "Create and manage your browser-based coding projects.",
-};
+/**
+ * The dashboard lives on the signed-in user's profile: `/u/[username]`.
+ * This route stays as a stable entry point for old links and bookmarks.
+ */
+export const instant = false;
 
-export default function DashboardPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" />
-            Loading dashboard…
-          </div>
-        </div>
-      }
-    >
-      <DashboardGate />
-    </Suspense>
-  );
-}
-
-async function DashboardGate() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ new?: string }>;
+}) {
   const session = await auth();
+
   if (!session?.user) {
     redirect("/auth?callbackUrl=%2Fdashboard");
   }
+
   if (!session.user.username) {
     redirect("/onboarding/username?callbackUrl=%2Fdashboard");
   }
-  return <Dashboard />;
+
+  const { new: openNew } = await searchParams;
+  const query = openNew ? "?new=1" : "";
+  redirect(`/u/${session.user.username}${query}`);
 }

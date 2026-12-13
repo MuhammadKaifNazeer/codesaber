@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboard, Users } from "lucide-react";
+import { UserRound, Users } from "lucide-react";
+import { useSession } from "next-auth/react";
 
 import { UserNav } from "@/components/auth/user-nav";
 import { GithubButton } from "@/components/github-button";
@@ -10,9 +11,14 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-type SiteHeaderActive = "dashboard" | "community" | "profile";
+type SiteHeaderActive = "profile" | "community";
 
 export function SiteHeader({ active }: { active?: SiteHeaderActive }) {
+  const { data: session } = useSession();
+  const profileHref = session?.user?.username
+    ? `/u/${session.user.username}`
+    : "/dashboard";
+
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-xl">
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-3 px-5">
@@ -29,12 +35,12 @@ export function SiteHeader({ active }: { active?: SiteHeaderActive }) {
             size="sm"
             className={cn(
               "hidden sm:inline-flex",
-              active === "dashboard" && "bg-muted text-foreground",
+              active === "profile" && "bg-muted text-foreground",
             )}
           >
-            <Link href="/dashboard">
-              <LayoutDashboard />
-              Dashboard
+            <Link href={profileHref}>
+              <UserRound />
+              Profile
             </Link>
           </Button>
           <Button

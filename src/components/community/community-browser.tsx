@@ -248,7 +248,7 @@ export function CommunityBrowser() {
             href="/dashboard"
             className="transition-colors hover:text-foreground"
           >
-            Go to your dashboard
+            Go to your profile
           </Link>
         </div>
       </footer>
