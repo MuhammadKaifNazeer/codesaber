@@ -3,9 +3,9 @@
 import * as React from "react";
 import {
   Columns2,
-  Globe2,
   MoreHorizontal,
-  PanelRightClose,
+  PanelRight,
+  Plus,
   X,
 } from "lucide-react";
 
@@ -18,6 +18,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { ProjectFile } from "@/lib/types";
 
@@ -29,31 +34,29 @@ export type PaneId = "main" | "split";
 interface EditorTabsProps {
   files: ProjectFile[];
   openFileIds: string[];
-  previewOpen: boolean;
   activeTabId: string | null;
   splitTabId: string | null;
   focusedPane: PaneId;
-  live: boolean;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onCloseAll: () => void;
   onSplit: (id: string) => void;
-  onCloseSplit: () => void;
+  onNewFile: () => void;
+  onTogglePreview: () => void;
 }
 
 export function EditorTabs({
   files,
   openFileIds,
-  previewOpen,
   activeTabId,
   splitTabId,
   focusedPane,
-  live,
   onSelect,
   onClose,
   onCloseAll,
   onSplit,
-  onCloseSplit,
+  onNewFile,
+  onTogglePreview,
 }: EditorTabsProps) {
   const activeRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -69,8 +72,6 @@ export function EditorTabs({
     .map((id) => files.find((file) => file.id === id))
     .filter((file): file is ProjectFile => Boolean(file));
 
-  const totalTabs = openFiles.length + (previewOpen ? 1 : 0);
-
   function paneFor(tabId: string): PaneId | null {
     if (activeTabId === tabId) return "main";
     if (splitTabId === tabId) return "split";
@@ -78,8 +79,8 @@ export function EditorTabs({
   }
 
   return (
-    <div className="flex h-9 min-w-0 shrink-0 items-stretch border-b border-editor-border bg-tabbar">
-      <div className="no-scrollbar flex min-w-0 flex-1 items-stretch overflow-x-auto">
+    <div className="flex h-11 min-w-0 shrink-0 items-center gap-1.5 border-b border-editor-border px-2">
+      <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
         {openFiles.map((file) => (
           <TabItem
             key={file.id}
@@ -89,7 +90,6 @@ export function EditorTabs({
             focused={paneFor(file.id) === focusedPane}
             onSelect={onSelect}
             onClose={onClose}
-            onSplit={onSplit}
             activeRef={activeTabId === file.id ? activeRef : undefined}
             onDragStart={(event) => {
               event.dataTransfer.setData(TAB_DRAG_MIME, file.id);
@@ -100,36 +100,22 @@ export function EditorTabs({
           </TabItem>
         ))}
 
-        {previewOpen ? (
-          <TabItem
-            tabId={PREVIEW_TAB_ID}
-            name="Live Preview"
-            pane={paneFor(PREVIEW_TAB_ID)}
-            focused={paneFor(PREVIEW_TAB_ID) === focusedPane}
-            onSelect={onSelect}
-            onClose={onClose}
-            onSplit={onSplit}
-            activeRef={
-              activeTabId === PREVIEW_TAB_ID ? activeRef : undefined
-            }
-            previewLive={live}
-            preview
-            onDragStart={(event) => {
-              event.dataTransfer.setData(TAB_DRAG_MIME, PREVIEW_TAB_ID);
-              event.dataTransfer.effectAllowed = "move";
-            }}
-          >
-            <Globe2
-              className={cn(
-                "size-3.5 shrink-0",
-                live ? "text-emerald-500" : "text-muted-foreground",
-              )}
-            />
-          </TabItem>
-        ) : null}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={onNewFile}
+              aria-label="New file"
+              className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-field hover:text-foreground focus-visible:bg-field focus-visible:text-foreground"
+            >
+              <Plus className="size-4" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">New file</TooltipContent>
+        </Tooltip>
       </div>
 
-      <div className="flex shrink-0 items-center border-l border-editor-border px-1">
+      <div className="flex shrink-0 items-center">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -137,7 +123,7 @@ export function EditorTabs({
               size="icon-xs"
               className="text-muted-foreground"
               aria-label="Tab actions"
-              disabled={totalTabs === 0}
+              disabled={openFiles.length === 0}
             >
               <MoreHorizontal />
             </Button>
@@ -149,16 +135,16 @@ export function EditorTabs({
               }}
               disabled={!activeTabId}
             >
-              <Columns2 /> Split active tab
+              <Columns2 /> Open active tab to the side
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={onCloseSplit}
-              disabled={!splitTabId}
-            >
-              <PanelRightClose /> Close split view
+            <DropdownMenuItem onSelect={onTogglePreview}>
+              <PanelRight /> Toggle preview panel
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onCloseAll} disabled={totalTabs === 0}>
+            <DropdownMenuItem
+              onSelect={onCloseAll}
+              disabled={openFiles.length === 0}
+            >
               <X /> Close all tabs
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -173,37 +159,26 @@ function TabItem({
   name,
   pane,
   focused,
-  preview = false,
-  previewLive = false,
   activeRef,
   children,
   onSelect,
   onClose,
-  onSplit,
   onDragStart,
 }: {
   tabId: string;
   name: string;
   pane: PaneId | null;
   focused: boolean;
-  preview?: boolean;
-  previewLive?: boolean;
   activeRef?: React.Ref<HTMLDivElement>;
   children: React.ReactNode;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
-  onSplit: (id: string) => void;
   onDragStart: (event: React.DragEvent<HTMLDivElement>) => void;
 }) {
   const active = pane !== null;
-  const showActions = active ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-70 group-focus-within:opacity-100";
-
-  const accentClass =
-    pane === "main"
-      ? focused
-        ? "bg-primary"
-        : "bg-primary/50"
-      : "bg-primary/35";
+  const showClose = active
+    ? "opacity-60 group-hover:opacity-100"
+    : "opacity-0 group-hover:opacity-70 group-focus-within:opacity-100";
 
   return (
     <div
@@ -215,8 +190,6 @@ function TabItem({
       draggable
       onDragStart={onDragStart}
       onClick={(event) => {
-        // Radix renders menu content in a portal, but React events still
-        // bubble through this tab. Ignore clicks that originate outside it.
         if (
           event.target instanceof Node &&
           !event.currentTarget.contains(event.target)
@@ -244,63 +217,17 @@ function TabItem({
         }
       }}
       className={cn(
-        "group relative flex h-full min-w-0 max-w-[210px] shrink-0 cursor-pointer items-center gap-1.5 border-r border-editor-border px-3 text-xs outline-none transition-colors focus-visible:bg-accent/70",
+        "group flex h-8 max-w-[200px] min-w-0 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] outline-none transition-colors focus-visible:bg-field",
         active
           ? focused
-            ? "bg-editor text-foreground"
-            : "bg-editor/70 text-foreground/75"
-          : "bg-tabbar text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+            ? "border-editor-border bg-active text-foreground"
+            : "border-editor-border bg-active/60 text-foreground/85"
+          : "border-transparent text-muted-foreground hover:bg-field hover:text-foreground",
       )}
       title={`${name}${pane ? ` · ${pane === "main" ? "left pane" : "right pane"}` : ""}`}
     >
-      {active ? (
-        <span
-          className={cn("absolute inset-x-0 top-0 h-0.5", accentClass)}
-        />
-      ) : null}
       {children}
       <span className="truncate">{name}</span>
-      {preview && pane ? (
-        <span
-          className={cn(
-            "ml-0.5 size-1.5 shrink-0 rounded-full",
-            previewLive
-              ? "animate-pulse bg-emerald-500"
-              : "bg-red-500/70",
-          )}
-        />
-      ) : null}
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            onClick={(event) => event.stopPropagation()}
-            onPointerDown={(event) => event.stopPropagation()}
-            className={cn(
-              "ml-auto flex size-4 shrink-0 items-center justify-center rounded-sm outline-none transition-all hover:bg-foreground/10 focus-visible:bg-foreground/10",
-              showActions,
-            )}
-            aria-label={`Actions for ${name}`}
-          >
-            <MoreHorizontal className="size-3" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          className="w-48"
-          onClick={(event) => event.stopPropagation()}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <DropdownMenuItem onSelect={() => onSplit(tabId)}>
-            <Columns2 /> Open to the side
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => onClose(tabId)}>
-            <X /> Close tab
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
 
       <button
         type="button"
@@ -310,8 +237,8 @@ function TabItem({
         }}
         onPointerDown={(event) => event.stopPropagation()}
         className={cn(
-          "flex size-4 shrink-0 items-center justify-center rounded-sm outline-none transition-all hover:bg-foreground/10 focus-visible:bg-foreground/10",
-          showActions,
+          "ml-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm outline-none transition-all hover:bg-foreground/10 focus-visible:bg-foreground/10",
+          showClose,
         )}
         aria-label={`Close ${name}`}
       >

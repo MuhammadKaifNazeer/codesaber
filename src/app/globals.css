@@ -19,9 +19,12 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
   --color-editor: var(--editor-bg);
+  --color-canvas: var(--editor-canvas);
   --color-chrome: var(--editor-chrome);
   --color-tabbar: var(--editor-tabbar);
   --color-editor-border: var(--editor-border);
+  --color-field: var(--editor-field);
+  --color-active: var(--editor-active);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -77,10 +80,13 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
+  --editor-canvas: #f4f4f6;
   --editor-bg: #ffffff;
-  --editor-chrome: #f7f7f8;
-  --editor-tabbar: #f1f1f3;
-  --editor-border: #e4e4e7;
+  --editor-chrome: #ffffff;
+  --editor-tabbar: #ffffff;
+  --editor-border: #e6e6e9;
+  --editor-field: #f4f4f5;
+  --editor-active: #ececef;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.596 0.145 163.225);
@@ -92,10 +98,13 @@
 }
 
 .dark {
-  --editor-bg: #0c0c0e;
-  --editor-chrome: #131316;
-  --editor-tabbar: #101012;
+  --editor-canvas: #050506;
+  --editor-bg: #0d0d10;
+  --editor-chrome: #0d0d10;
+  --editor-tabbar: #0d0d10;
   --editor-border: #26262b;
+  --editor-field: #17171b;
+  --editor-active: #1e1e23;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);

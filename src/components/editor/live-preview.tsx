@@ -2,17 +2,26 @@
 
 import * as React from "react";
 import {
-  CircleSlash2,
+  AppWindow,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronDown,
   ExternalLink,
   Lock,
   Monitor,
-  Radio,
   RotateCw,
   Smartphone,
   Tablet,
+  X,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Tooltip,
   TooltipContent,
@@ -39,8 +48,9 @@ interface LivePreviewProps {
   nonce: number;
   projectId: string;
   projectName: string;
+  publishedSlug: string | null;
   onRefresh: () => void;
-  onToggleLive: () => void;
+  onClose: () => void;
   onOpenExternal: () => void;
 }
 
@@ -50,124 +60,139 @@ export function LivePreview({
   nonce,
   projectId,
   projectName,
+  publishedSlug,
   onRefresh,
-  onToggleLive,
+  onClose,
   onOpenExternal,
 }: LivePreviewProps) {
   const [device, setDevice] = React.useState<PreviewDevice>("desktop");
+  const [origin] = React.useState(() =>
+    typeof window === "undefined" ? "" : window.location.origin,
+  );
+
   const activeDevice = DEVICES.find((entry) => entry.id === device)!;
+  const url = publishedSlug
+    ? `${origin}/${publishedSlug}`
+    : `${origin}/preview/${projectId.slice(0, 6)}`;
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-editor">
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-editor-border bg-tabbar px-1.5">
-        <div className="flex items-center rounded-md border border-editor-border bg-background p-0.5">
-          {DEVICES.map((entry) => {
-            const Icon = entry.icon;
-            const active = device === entry.id;
-            return (
-              <Tooltip key={entry.id}>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={() => setDevice(entry.id)}
-                    aria-label={entry.label}
-                    aria-pressed={active}
-                    className={cn(
-                      "flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground",
-                      active && "bg-accent text-foreground",
-                    )}
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-editor-border px-3">
+        <AppWindow className="size-4 shrink-0 text-muted-foreground" />
+        <span className="text-[13px] font-medium tracking-tight">Preview</span>
+        {!live ? (
+          <span className="rounded border border-editor-border bg-field px-1.5 py-0.5 text-[9.5px] font-medium tracking-wide text-muted-foreground uppercase">
+            Paused
+          </span>
+        ) : null}
+
+        <div className="ml-auto flex items-center gap-0.5">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Preview device: ${activeDevice.label}`}
+                className="flex h-7 items-center gap-1 rounded-md px-1.5 text-muted-foreground outline-none transition-colors hover:bg-field hover:text-foreground focus-visible:bg-field focus-visible:text-foreground"
+              >
+                <Monitor className="size-3.5" />
+                <ChevronDown className="size-3 opacity-60" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              {DEVICES.map((entry) => {
+                return (
+                  <DropdownMenuItem
+                    key={entry.id}
+                    onSelect={() => setDevice(entry.id)}
                   >
-                    <Icon className="size-3.5" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">{entry.label}</TooltipContent>
-              </Tooltip>
-            );
-          })}
-        </div>
+                    <span className="flex w-3.5 justify-center">
+                      {device === entry.id ? (
+                        <Check className="size-3.5" />
+                      ) : null}
+                    </span>
+                    {entry.label}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-2">
-          <div className="flex h-6 w-full max-w-[420px] min-w-0 items-center gap-1.5 rounded-md border border-editor-border bg-background px-2 font-mono text-[10.5px] text-muted-foreground">
-            <Lock className="size-3 shrink-0 text-emerald-500" />
-            <span className="truncate">
-              localhost:3000/preview/{projectId.slice(0, 8)}
-            </span>
-            <span
-              className={cn(
-                "ml-auto size-1.5 shrink-0 rounded-full",
-                live
-                  ? "animate-pulse bg-emerald-500"
-                  : "bg-red-500",
-              )}
-            />
-          </div>
-
-          {!live ? (
-            <span
-              role="status"
-              className="flex h-6 shrink-0 items-center gap-1 rounded-md border border-red-500/40 bg-red-500/10 px-1.5 text-[10px] font-medium whitespace-nowrap text-red-600 dark:text-red-400"
-            >
-              <CircleSlash2 className="size-3" />
-              Server stopped
-            </span>
-          ) : null}
-        </div>
-
-        <div className="flex items-center gap-0.5">
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className={cn(
-                  "text-muted-foreground",
-                  live && "text-emerald-500",
-                )}
-                onClick={onToggleLive}
-                aria-label={live ? "Stop live server" : "Start live server"}
-              >
-                <Radio className="size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              {live ? "Stop live server" : "Start live server"}
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className="text-muted-foreground"
-                onClick={onRefresh}
-                aria-label="Refresh preview"
-              >
-                <RotateCw className="size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">Refresh preview</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className="text-muted-foreground"
+              <button
+                type="button"
                 onClick={onOpenExternal}
                 aria-label="Open preview in a new tab"
+                className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-field hover:text-foreground focus-visible:bg-field focus-visible:text-foreground"
               >
                 <ExternalLink className="size-3.5" />
-              </Button>
+              </button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">Open in new tab</TooltipContent>
+            <TooltipContent side="bottom">Open in a new tab</TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close preview panel"
+                className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-field hover:text-foreground focus-visible:bg-field focus-visible:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">Close preview</TooltipContent>
           </Tooltip>
         </div>
       </div>
 
+      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-editor-border px-2.5">
+        <button
+          type="button"
+          disabled
+          aria-label="Back"
+          title="Preview history is unavailable"
+          className="flex size-7 items-center justify-center rounded-md text-muted-foreground/40"
+        >
+          <ArrowLeft className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          disabled
+          aria-label="Forward"
+          title="Preview history is unavailable"
+          className="flex size-7 items-center justify-center rounded-md text-muted-foreground/40"
+        >
+          <ArrowRight className="size-3.5" />
+        </button>
+
+        <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-editor-border bg-field px-2.5">
+          <Lock className="size-3 shrink-0 text-muted-foreground" />
+          <span className="truncate font-mono text-[11px] text-muted-foreground">
+            {url || `preview/${projectId.slice(0, 6)}`}
+          </span>
+        </div>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={onRefresh}
+              aria-label="Refresh preview"
+              className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-field hover:text-foreground focus-visible:bg-field focus-visible:text-foreground"
+            >
+              <RotateCw className="size-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">Refresh preview</TooltipContent>
+        </Tooltip>
+      </div>
+
       <div
         className={cn(
-          "flex min-h-0 flex-1 justify-center overflow-auto",
-          device === "desktop" ? "bg-editor" : "bg-muted/40 p-4",
+          "flex min-h-0 flex-1 justify-center overflow-auto rounded-b-xl",
+          device === "desktop" ? "bg-white" : "bg-field/60 p-4",
         )}
       >
         <div
@@ -177,10 +202,7 @@ export function LivePreview({
               ? "w-full"
               : "max-w-full rounded-lg border border-editor-border shadow-2xl",
           )}
-          style={{
-            width: activeDevice.width,
-            maxWidth: "100%",
-          }}
+          style={{ width: activeDevice.width, maxWidth: "100%" }}
         >
           <iframe
             key={nonce}
