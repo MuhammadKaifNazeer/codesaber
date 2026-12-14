@@ -15,7 +15,7 @@ const LEGACY_STORAGE_KEY = "codeforge:editor-settings:v1";
 const DEFAULT_SETTINGS: EditorSettings = {
   fontSize: 14,
   wordWrap: true,
-  minimap: true,
+  minimap: false,
   tabSize: 2,
 };
 
