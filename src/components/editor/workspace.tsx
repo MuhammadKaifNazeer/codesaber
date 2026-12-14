@@ -309,10 +309,22 @@ export function Workspace({ projectId }: { projectId: string }) {
     setPreviewNonce((value) => value + 1);
   }, [project]);
 
+  const openPreviewPanel = React.useCallback(() => {
+    if (!project) return;
+    setPreviewHtml(buildPreviewHtml(project));
+    setPreviewNonce((value) => value + 1);
+    setSplit(PREVIEW_TAB_ID, "main");
+  }, [project, setSplit]);
+
   const handleGoLive = React.useCallback(() => {
     if (!project) return;
 
     if (liveServer) {
+      // If the preview panel is closed, Run re-opens it instead of pausing.
+      if (splitTabId !== PREVIEW_TAB_ID) {
+        openPreviewPanel();
+        return;
+      }
       setLiveServer(false);
       toast.message("Live preview paused", {
         description: "The preview keeps the last snapshot until you run it again.",
@@ -322,14 +334,14 @@ export function Workspace({ projectId }: { projectId: string }) {
 
     setLiveServer(true);
     if (splitTabId !== PREVIEW_TAB_ID) {
-      setSplit(PREVIEW_TAB_ID, "main");
+      openPreviewPanel();
     }
     setPreviewHtml(buildPreviewHtml(project));
     setPreviewNonce((value) => value + 1);
     toast.success("Live preview running", {
       description: "Your preview updates as you type.",
     });
-  }, [project, liveServer, splitTabId, setSplit]);
+  }, [project, liveServer, splitTabId, openPreviewPanel]);
 
   const handleOpenExternal = React.useCallback(() => {
     if (!project) return;
